@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icones/contagem-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icones/contagem-180.png">
 <link rel="manifest" href="icones/contagem.webmanifest">
-<!-- VERSÃO DE TESTE: produtos de exemplo, tudo salvo só neste aparelho. Não fala com Bling nem com planilha. -->
+<!-- EM TESTE: produtos reais (só leitura, pelo Contagem - Servidor). As contagens ficam só neste aparelho. -->
 <style>
   :root {
     --bg: #0f1115; --card: #1a1d24; --borda: #2a2f3a; --txt: #eef1f6; --sub: #a6afbe;
@@ -98,13 +98,13 @@
     #produto .emb.g { font-size: 15px; padding: 1px; } #produto #btnSalvar { min-height: 46px; padding: 6px; } #produto .prazo .op { min-height: 40px; }
   }
   #contar.buscando .camera { display: none; } #contar.buscando #busca { margin-top: 10px; }
-  .codigos { background: #fff; color: #111; border-radius: 12px; padding: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 28px 20px; }
-  .codigos div { text-align: center; font-size: 14px; } .codigos svg { width: 210px; height: 90px; display: block; margin: 0 auto 4px; }
-  body.cods .tela.ativa { max-width: 900px; }
+  .grupo { display: flex; justify-content: space-between; margin: 16px 2px 8px; font-weight: 800; font-size: 16px; } .grupo span { color: var(--sub); font-weight: 600; font-size: 14px; }
+  .vend { color: #ffd66b; font-weight: 600; }
+  .item .loc { font-weight: 800; }
 </style>
 </head>
 <body>
-<div class="teste">TESTE: produtos de exemplo</div>
+<div class="teste">TESTE: contagem salva só neste celular</div>
 
 <section id="inicio" class="tela">
   <h1>Contagem de estoque</h1>
@@ -112,12 +112,13 @@
   <div class="grade" id="gLoja"></div>
   <h2><label for="quem">Quem está contando?</label></h2>
   <input id="quem" autocomplete="off" maxlength="30" placeholder="Nome">
+  <div id="cxPin"><h2><label for="pin">PIN (o mesmo da expedição)</label></h2>
+  <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12"></div>
   <button class="btn" id="btnComecar">Começar</button>
   <p class="aviso" id="avInicio"></p>
-  <h2>Para testar</h2>
-  <button class="btn sec" id="btnCods">Ver códigos de barras de exemplo</button>
-  <p class="aviso">Abra esta página no computador e bipe os códigos da tela com o celular.</p>
-  <button class="btn sec" id="btnLimpar" style="margin-top:14px">Apagar tudo e recomeçar o teste</button>
+  <p class="aviso" id="avDados"></p>
+  <button class="btn sec" id="btnAtualizar" style="margin-top:14px">Atualizar produtos</button>
+  <button class="btn sec" id="btnLimpar" style="margin-top:10px">Apagar as contagens de teste</button>
 </section>
 
 <section id="contar" class="tela">
@@ -148,16 +149,9 @@
 
 <section id="vincular" class="tela">
   <div class="topo"><div class="info"><b class="tLoja"></b><span class="tQuem"></span></div><button class="btn sec voltar">Voltar</button></div>
-  <div class="desconhecido">Código não reconhecido: <b id="vCod"></b><br>Escolha o produto. Da próxima vez, ele abre direto.</div>
+  <div class="desconhecido"><span id="vMsg"></span><b id="vCod"></b><br><span id="vMsg2"></span></div>
   <input id="vBusca" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="SKU ou título" aria-label="Buscar o produto deste código">
   <ul class="lista" id="vLista" style="margin-top:10px"></ul>
-</section>
-
-<section id="codigos" class="tela">
-  <h1>Códigos de exemplo</h1>
-  <p class="aviso">Valem para as duas lojas. O último não está cadastrado, para testar o código não reconhecido.</p>
-  <button class="btn sec voltar" style="margin:12px 0">Voltar</button>
-  <div class="codigos" id="cods"></div>
 </section>
 
 <div id="toast" role="status"></div>
@@ -168,35 +162,43 @@
   var $ = function (id) { return document.getElementById(id); };
   var LOJAS = { turpial: 'Turpial', emporio: 'Empório' };
 
-  /* ---------- produtos de exemplo (códigos e locais inventados) ---------- */
-  // [sku, título, local, base do código (12 dígitos), embalagem, aceita meia]
-  var EX = [
-    ['AF800C24', 'Espuma Floral AF800 23x7x5cm Acqua Flor', 'A-01-1', '200000000001', 24],
-    ['AF800C1', 'Espuma Floral AF800 23x7x5cm Acqua Flor', 'A-01-2', '200000000002', 1],
-    ['AF1000C12', 'Espuma Floral AF1000 23x10x7cm Acqua Flor', 'A-02-1', '200000000003', 12],
-    ['AF1000C1', 'Espuma Floral AF1000 23x10x7cm Acqua Flor', 'A-02-2', '200000000004', 1],
-    ['AFBOLA15C1', 'Espuma Floral Bola 15cm Acqua Flor', 'A-03-1', '200000000005', 0, true],
-    ['TR-TP', 'Tesoura de Poda Bypass Tramontina', 'B-01-1', '200000000006', 0],
-    ['TR-J3', 'Conjunto de Jardim Metal 3 Peças Tramontina', 'B-01-3', '200000000007', 0],
-    ['TR-SC', 'Sacho Coração com Cabo 60cm Tramontina', 'B-02-1', '200000000008', 0],
-    ['TR-PV-1.0L', 'Pulverizador Plástico Manual 1 Litro Tramontina', 'B-10-1', '200000000009', 0],
-    ['DV-LB', 'Luva Tricotada Pigmentada Branca', 'C-01-2', '200000000010', 0],
-    ['RP-SBBC', 'Saboneteira Roperplast Branco Carrara', 'C-04-1', '', 0],
-    ['MS-R5-PT', 'Regador Plástico 5 Litros Metasul Preto', '', '', 0]
-  ];
-  function ean(b) { var s = 0; for (var i = 0; i < 12; i++) s += +b[i] * (i % 2 ? 3 : 1); return b + (10 - s % 10) % 10; }
-  var PRODS = { turpial: [], emporio: [] };
-  EX.forEach(function (e, i) {
-    var p = { sku: e[0], nome: e[1], local: e[2], cod: e[3] ? ean(e[3]) : '', emb: e[4], meia: !!e[5] };
-    PRODS.turpial.push(p);
-    if (i !== 4 && i !== 10) PRODS.emporio.push(Object.assign({}, p, { local: p.local ? 'E' + p.local : '' }));
-  });
+  var API = 'https://script.google.com/macros/s/AKfycbwebsPiIIVYfiPJylUq5isEzdcoSLnzz0OpF5CB-_ElHpvL8w_QjP4vYv-gsH3qQLTb/exec';
+
+  /* ---------- produtos (vêm do Contagem - Servidor e ficam guardados para uso sem internet) ---------- */
+  var CD = 'contagem_dados', dados = null, PRODS = { turpial: [], emporio: [] }, buscando = false;
+  function montar(d) {
+    dados = d;
+    Object.keys(LOJAS).forEach(function (l) {
+      var x = (d.lojas[l] || {}).produtos || [], base = {};
+      function caixa(sku) { var m = /^AF.*?(?:C|_X)(\d+)$/.exec(sku.replace(/^98/, '')); return m ? { n: +m[1], b: sku.replace(/^98/, '').replace(/-/g, '').replace(/_X\d+$|C\d+$/, '') } : null; }
+      x.forEach(function (p) { var c = caixa(p[1]); if (c && c.n > 1) base[c.b] = 1; });
+      PRODS[l] = x.map(function (p) {
+        var c = caixa(p[1]), simples = p[1].replace(/-/g, '');
+        return { id: p[0], sku: p[1], nome: p[2], cod: p[3], local: p[4], vend: p[5], conta: !!p[6],
+          emb: c ? (c.n > 1 ? c.n : base[c.b] ? 1 : 0) : base[simples] ? 1 : 0, meia: /^AFBOLA(10|15|20)C1$/.test(p[1]) };
+      });
+    });
+  }
+  try { var g0 = JSON.parse(localStorage.getItem(CD) || 'null'); if (g0) montar(g0); } catch (e) {}
+  function atualizar() {
+    if (buscando) return buscando;
+    var ctrl = new AbortController(), t = setTimeout(function () { ctrl.abort(); }, 30000);
+    return buscando = fetch(API, { method: 'POST', signal: ctrl.signal, body: JSON.stringify({ fn: 'dados', pin: db.pin }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j.ok) throw new Error(j.erro);
+        montar(j.dados); try { localStorage.setItem(CD, JSON.stringify(j.dados)); } catch (e) {}
+      }).finally(function () { clearTimeout(t); buscando = false; });
+  }
+  function msgErro(e) { return /PIN|permitida/.test(e.message) ? e.message + '.' : 'Sem conexão com o servidor.'; }
+  function lidoEm() { var x = dados && dados.lojas[db.loja || 'turpial']; return x && x.lidoEm ? x.lidoEm.slice(8, 10) + '/' + x.lidoEm.slice(5, 7) + ' às ' + x.lidoEm.slice(11, 16) : ''; }
 
   /* ---------- dados neste aparelho ---------- */
-  var CH = 'contagem_teste_v1';
-  function vazio() { return { aparelho: 'cel-' + Math.random().toString(36).slice(2, 8), quem: '', loja: '', lanc: [], vinculos: {}, prazos: {} }; }
+  var CH = 'contagem_v1';
+  function vazio() { return { aparelho: 'cel-' + Math.random().toString(36).slice(2, 8), quem: '', loja: '', pin: '', lanc: [], vinculos: {}, prazos: {} }; }
   var db;
   try { db = Object.assign(vazio(), JSON.parse(localStorage.getItem(CH) || '{}')); } catch (e) { db = vazio(); }
+  if (!db.pin) try { db.pin = localStorage.getItem('exp_pin') || ''; } catch (e) {} // celular que já usa o app de expedição
   function gravar() {
     try { localStorage.setItem(CH, JSON.stringify(db)); return true; }
     catch (e) { avisar('NÃO SALVOU: o celular está sem espaço ou em aba anônima.', true); return false; }
@@ -211,17 +213,28 @@
   function lancs(sku) { return db.lanc.filter(function (l) { return l.loja === db.loja && l.sku === sku && !l.cancelado; }); }
   function prods() { return PRODS[db.loja] || []; }
   function porSku(s) { return prods().filter(function (p) { return p.sku.toLowerCase() === String(s).toLowerCase(); })[0]; }
-  function porCodigo(c) {
+  function semZero(c) { return String(c).replace(/^0+/, ''); }
+  function porCodigo(c) { // devolve lista: o mesmo código pode estar em mais de um cadastro
     c = String(c).trim();
-    return porSku(db.vinculos[k(c)] || '') || prods().filter(function (p) { return p.cod && (p.cod === c || '0' + c === p.cod); })[0] || porSku(c);
+    var v = porSku(db.vinculos[k(c)] || ''); if (v) return [v];
+    var a = prods().filter(function (p) { return p.cod && semZero(p.cod) === semZero(c); });
+    if (a.length) return a;
+    v = porSku(c); return v ? [v] : [];
+  }
+  function semLoja(l) { return l.replace(/\./g, '').replace(/^(MZ|EM)-/, ''); }
+  function corredor(l) {
+    if (!l) return 'Sem localização';
+    var s = semLoja(l).split('-');
+    if (/^E\d/.test(s[0])) return s[0];
+    return s[0] + (s[1] ? /^E\d/.test(s[1]) ? ' estantes' : ' ' + s[1] : '');
   }
   function ordem(a, b) {
     if (!a.local !== !b.local) return a.local ? -1 : 1; // sem localização vai para o fim
-    return a.local.localeCompare(b.local, 'pt-BR', { numeric: true }) || a.sku.localeCompare(b.sku);
+    return corredor(a.local).localeCompare(corredor(b.local), 'pt-BR', { numeric: true }) || semLoja(a.local).localeCompare(semLoja(b.local), 'pt-BR', { numeric: true }) || a.sku.localeCompare(b.sku);
   }
   function buscar(t) {
     var ps = limpo(t).split(/\s+/).filter(Boolean);
-    return prods().filter(function (p) { var x = limpo(p.sku + ' ' + p.nome); return ps.every(function (w) { return x.indexOf(w) >= 0; }); }).sort(ordem);
+    return prods().filter(function (p) { var x = limpo(p.sku + ' ' + p.nome + ' ' + p.local); return ps.every(function (w) { return x.indexOf(w) >= 0; }); }).sort(ordem);
   }
   function rotEmb(p) { return p.emb > 1 ? 'CAIXA COM ' + p.emb : p.emb === 1 ? 'UNIDADE' : ''; }
   var tToast;
@@ -236,16 +249,16 @@
   /* ---------- telas (o botão voltar do Android funciona) ---------- */
   var tela = 'inicio';
   function mostrar(t) {
-    if (t === 'contar' && !(db.loja && db.quem)) t = 'inicio';
+    if (t === 'contar' && !(db.loja && db.quem && dados)) t = 'inicio';
     if ((t === 'produto' && !atual) || (t === 'vincular' && !codNovo)) t = 'contar';
     tela = t;
     document.querySelectorAll('.tela').forEach(function (s) { s.classList.toggle('ativa', s.id === t); });
-    document.body.className = (t === 'inicio' || t === 'codigos' ? '' : db.loja) + (t === 'codigos' ? ' cods' : '');
+    document.body.className = t === 'inicio' ? '' : db.loja;
     document.querySelectorAll('.tLoja').forEach(function (e) { e.textContent = LOJAS[db.loja] || ''; });
     document.querySelectorAll('.tQuem').forEach(function (e) { e.textContent = 'Contando: ' + db.quem; });
     if (t === 'inicio') desenharInicio();
     if (t === 'contar') { $('busca').value = ''; $('busca').blur(); desenharLista(); abrirCamera(); }
-    if (t === 'inicio' || t === 'codigos') fecharCamera();
+    if (t === 'inicio') fecharCamera();
     window.scrollTo(0, 0);
   }
   function ir(t, troca) { history[troca ? 'replaceState' : 'pushState']({ t: t }, ''); mostrar(t); }
@@ -258,52 +271,74 @@
     Object.keys(LOJAS).forEach(function (l) {
       var feitos = {}; db.lanc.forEach(function (x) { if (x.loja === l && !x.cancelado) feitos[x.sku] = 1; });
       var b = el('button', 'op' + (db.loja === l ? ' sel' : ''), LOJAS[l]); b.dataset.l = l; b.setAttribute('aria-pressed', db.loja === l);
-      b.appendChild(el('small', '', Object.keys(feitos).length + ' de ' + PRODS[l].length + ' contados'));
+      b.appendChild(el('small', '', dados ? Object.keys(feitos).length + ' de ' + PRODS[l].filter(function (p) { return p.conta || feitos[p.sku]; }).length + ' contados' : 'toque para escolher'));
       b.onclick = function () { db.loja = l; db.quem = $('quem').value.trim(); $('avInicio').textContent = ''; gravar(); desenharInicio(); };
       g.appendChild(b);
     });
     $('quem').value = db.quem;
+    $('cxPin').style.display = db.pin && dados ? 'none' : ''; if (!$('pin').value) $('pin').value = db.pin;
+    $('btnAtualizar').style.display = dados ? '' : 'none';
+    $('avDados').textContent = dados ? 'Produtos e vendas do Bling lidos em ' + lidoEm() + '.' : '';
   }
   $('btnComecar').onclick = function () {
     liberarAudio();
     db.quem = $('quem').value.trim();
     if (!db.loja || !db.quem) { $('avInicio').textContent = !db.loja ? 'Escolha a loja.' : 'Digite quem está contando.'; return; }
-    aba = 'falta';
-    if (gravar()) ir('contar');
+    aba = 'falta'; db.pin = $('pin').value.trim() || db.pin;
+    if (!db.pin) { $('avInicio').textContent = 'Digite o PIN.'; return; }
+    if (!gravar()) return;
+    var b = this, tinha = !!dados; b.disabled = true; $('avInicio').textContent = 'Buscando produtos…';
+    atualizar().then(function () { $('avInicio').textContent = ''; ir('contar'); }, function (e) {
+      if (/PIN/.test(e.message)) { db.pin = ''; gravar(); $('pin').value = ''; $('cxPin').style.display = ''; $('avInicio').textContent = msgErro(e); return; }
+      $('avInicio').textContent = '';
+      if (tinha) { ir('contar'); avisar('Sem conexão: usando os produtos lidos em ' + lidoEm(), true); } else $('avInicio').textContent = msgErro(e) + ' Tente de novo.';
+    }).then(function () { b.disabled = false; });
   };
+  $('btnAtualizar').onclick = function () {
+    var b = this; b.disabled = true; $('avDados').textContent = 'Atualizando…';
+    atualizar().then(function () { avisar('Produtos atualizados'); }, function (e) { avisar(msgErro(e), true); }).then(function () { b.disabled = false; desenharInicio(); });
+  };
+  setInterval(function () { // enquanto conta, busca vendas novas a cada 10 minutos
+    if (tela === 'inicio' || document.hidden || !navigator.onLine) return;
+    atualizar().then(function () { if (tela === 'contar') desenharLista(); }, function () {});
+  }, 600000);
   $('btnTrocar').onclick = function () { history.back(); };
   var armado;
   $('btnLimpar').onclick = function () {
-    var b = this, normal = 'Apagar tudo e recomeçar o teste';
+    var b = this, normal = 'Apagar as contagens de teste';
     if (!armado) { b.textContent = 'Toque de novo para apagar as contagens de teste'; armado = setTimeout(function () { armado = null; b.textContent = normal; }, 4000); return; }
-    clearTimeout(armado); armado = null; b.textContent = normal; db = vazio(); if (gravar()) avisar('Teste apagado'); desenharInicio();
+    clearTimeout(armado); armado = null; b.textContent = normal; db.lanc = []; db.vinculos = {}; db.prazos = {}; if (gravar()) avisar('Teste apagado'); desenharInicio();
   };
 
   /* ---------- lista ---------- */
   var aba = 'falta';
+  function vendTxt(n) { return num(n) + (n > 1 ? ' vendidos, ainda na prateleira' : ' vendido, ainda na prateleira'); }
   function linha(p, aoTocar) {
     var li = el('li'), b = el('button', 'item'), m = el('span', 'm'), ls = lancs(p.sku);
-    b.appendChild(el('span', 'rua', p.local || 'Sem local'));
     m.appendChild(el('span', '', p.nome));
     if (rotEmb(p)) m.appendChild(el('span', 'emb ' + (p.emb > 1 ? 'caixa' : 'unidade'), rotEmb(p)));
-    m.appendChild(el('span', 'sub', p.sku + (ls.length && db.prazos[k(p.sku)] === 90 ? ' · a cada 90 dias' : '')));
+    var sb = el('span', 'sub'); sb.appendChild(el('b', 'loc', p.local ? semLoja(p.local) : 'Sem local')); sb.appendChild(document.createTextNode(' · ' + p.sku + (ls.length && db.prazos[k(p.sku)] === 90 ? ' · a cada 90 dias' : ''))); m.appendChild(sb);
+    if (p.vend) m.appendChild(el('span', 'sub vend', vendTxt(p.vend)));
     b.appendChild(m);
     if (ls.length) b.appendChild(el('span', 'q', num(soma(ls))));
     b.onclick = function () { aoTocar(p); }; li.appendChild(b); return li;
   }
-  function encher(ul, itens, aoTocar, msg) { ul.textContent = ''; itens.forEach(function (p) { ul.appendChild(linha(p, aoTocar)); }); if (!itens.length) ul.appendChild(el('li', 'vazio', msg)); }
+  function encher(ul, itens, aoTocar, msg, grupos) {
+    ul.textContent = ''; var ult = null, qt = {};
+    if (grupos) itens.forEach(function (p) { var c = corredor(p.local); qt[c] = (qt[c] || 0) + 1; });
+    itens.forEach(function (p) { var c = corredor(p.local); if (grupos && c !== ult) { ult = c; var h = el('li', 'grupo', c); h.appendChild(el('span', '', qt[c] + (qt[c] > 1 ? ' produtos' : ' produto'))); ul.appendChild(h); } ul.appendChild(linha(p, aoTocar)); }); if (!itens.length) ul.appendChild(el('li', 'vazio', msg)); }
   function desenharLista() {
     var t = $('busca').value.trim();
     $('painel').style.display = t ? 'none' : '';
     $('contar').classList.toggle('buscando', !!t || document.activeElement === $('busca'));
     if (t) { encher($('lista'), buscar(t), abrir, 'Nenhum produto da ' + LOJAS[db.loja] + ' com “' + t + '”.'); return; }
     var falta = [], feito = [];
-    prods().slice().sort(ordem).forEach(function (p) { (lancs(p.sku).length ? feito : falta).push(p); });
-    var tot = prods().length, pct = Math.round(feito.length / tot * 100);
+    prods().slice().sort(ordem).forEach(function (p) { if (lancs(p.sku).length) feito.push(p); else if (p.conta) falta.push(p); });
+    var tot = falta.length + feito.length, pct = tot ? Math.round(feito.length / tot * 100) : 0;
     $('pTxt').textContent = feito.length + ' de ' + tot + ' produtos contados'; $('pPct').textContent = pct + '%'; $('pBarra').style.width = pct + '%';
     $('abaFalta').textContent = 'Falta contar (' + falta.length + ')'; $('abaFeito').textContent = 'Contados (' + feito.length + ')';
     $('abaFalta').classList.toggle('on', aba === 'falta'); $('abaFeito').classList.toggle('on', aba === 'feito');
-    encher($('lista'), aba === 'falta' ? falta : feito, abrir, aba === 'falta' ? 'Tudo contado nesta loja.' : 'Nada contado ainda.');
+    encher($('lista'), aba === 'falta' ? falta : feito, abrir, aba === 'falta' ? 'Tudo contado nesta loja.' : 'Nada contado ainda.', true);
   }
   $('abaFalta').onclick = function () { aba = 'falta'; desenharLista(); };
   $('abaFeito').onclick = function () { aba = 'feito'; desenharLista(); };
@@ -313,17 +348,24 @@
     if (e.key !== 'Enter') return; e.preventDefault();
     var t = this.value.trim(); if (!t) return;
     var p = porCodigo(t), r = buscar(t);
-    if (p) abrir(p); else if (r.length === 1) abrir(r[0]); else if (!r.length && /^\d{8,}$/.test(t)) desconhecido(t);
+    if (p.length) resolver(t, p); else if (r.length === 1) abrir(r[0]); else if (!r.length && /^\d{8,}$/.test(t)) desconhecido(t);
   };
 
   /* ---------- código lido ---------- */
-  var codNovo = '', atual = null, editando = null, prazo = 30, origem = 'busca', vendo = false, trocar = false;
-  function lido(c) { var p = porCodigo(c); if (p) { bip(1760, .12); vibrar(60); abrir(p, 'bipe'); } else desconhecido(c); }
-  function desconhecido(c) { bip(180, .2); bip(180, .2, .25); vibrar([200, 100, 200]); codNovo = c; $('vCod').textContent = c; $('vBusca').value = ''; desenharVinc(); ir('vincular'); }
+  var candidatos = null, codNovo = '', atual = null, editando = null, prazo = 30, origem = 'busca', vendo = false, trocar = false;
+  function lido(c) { var p = porCodigo(c); if (p.length) { bip(1760, .12); vibrar(60); resolver(c, p); } else desconhecido(c); }
+  function resolver(c, p) { if (p.length === 1) return abrir(p[0], 'bipe'); escolher(c, p); }
+  function desconhecido(c) { bip(180, .2); bip(180, .2, .25); vibrar([200, 100, 200]); escolher(c, null); }
+  function escolher(c, lista) {
+    codNovo = c; candidatos = lista; $('vCod').textContent = c; $('vBusca').value = ''; $('vBusca').style.display = lista ? 'none' : '';
+    $('vMsg').textContent = lista ? 'Código usado em mais de um cadastro: ' : 'Código não reconhecido: ';
+    $('vMsg2').textContent = lista ? 'Qual destes você está contando?' : 'Escolha o produto. Da próxima vez, ele abre direto.';
+    desenharVinc(); ir('vincular');
+  }
   function desenharVinc() {
-    encher($('vLista'), buscar($('vBusca').value), function (p) {
-      db.vinculos[k(codNovo)] = p.sku; if (!gravar()) return;
-      avisar('Código ligado a ' + p.sku); abrir(p, 'bipe', true);
+    encher($('vLista'), candidatos || buscar($('vBusca').value), function (p) {
+      if (!candidatos) { db.vinculos[k(codNovo)] = p.sku; if (!gravar()) return; avisar('Código ligado a ' + p.sku); }
+      abrir(p, 'bipe', true);
     }, 'Nenhum produto encontrado.');
   }
   $('vBusca').oninput = desenharVinc;
@@ -332,7 +374,8 @@
   function abrir(p, de, troca) { atual = p; editando = null; origem = de === 'bipe' ? 'bipe' : 'busca'; prazo = db.prazos[k(p.sku)] || 30; vendo = false; $('qtd').value = ''; desenharProduto(); ir('produto', troca); }
   function desenharProduto() {
     var p = atual, ls = lancs(p.sku);
-    $('pNome').textContent = p.nome; $('pSub').textContent = p.sku + ' · ' + (p.local ? 'Local ' + p.local : 'Sem localização cadastrada');
+    $('pNome').textContent = p.nome; $('pSub').textContent = p.sku + ' · ' + (p.local ? 'Local ' + semLoja(p.local) : 'Sem localização cadastrada');
+    if (p.vend) { $('pSub').appendChild(document.createElement('br')); $('pSub').appendChild(el('span', 'vend', vendTxt(p.vend) + '. Conte junto: o app desconta.')); }
     var e = $('pEmb'); e.textContent = ''; if (rotEmb(p)) e.appendChild(el('span', 'emb g ' + (p.emb > 1 ? 'caixa' : 'unidade'), rotEmb(p)));
     var j = $('pJa'); j.textContent = ''; j.style.display = ls.length ? '' : 'none';
     if (!ls.length) vendo = false;
@@ -376,7 +419,7 @@
     db.lanc.push({ id: db.aparelho + '-' + Date.now().toString(36), loja: db.loja, sku: atual.sku, qtd: n, quem: db.quem, quando: agora, aparelho: db.aparelho, tipo: 'Completa', origem: origem, corrige: editando ? editando.id : '' });
     if (!gravar()) { db = JSON.parse(antes); editando = null; desenharProduto(); return; }
     var tot = soma(lancs(atual.sku));
-    avisar('Salvo: ' + atual.sku + ' = ' + num(tot)); vibrar(60);
+    avisar('Salvo: ' + atual.sku + ' = ' + num(tot) + (atual.vend && tot >= atual.vend ? ' (' + num(tot - atual.vend) + ' livres + ' + num(atual.vend) + ' vendidos)' : '')); vibrar(60);
     pausa = Date.now() + 1500; history.back();
   }
   $('btnSalvar').onclick = function () { var n = lerQtd(); if (typeof n === 'string') { $('qErro').textContent = n; return; } salvar(n); };
@@ -412,7 +455,7 @@
         det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'qr_code'].filter(function (f) { return sup.indexOf(f) >= 0; }) });
       }
       var s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
-      if (tela === 'inicio' || tela === 'codigos' || document.hidden) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+      if (tela === 'inicio' || document.hidden) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
       stream = s; $('video').srcObject = s; await $('video').play();
       m.textContent = 'Aponte para o código de barras';
       var tr = s.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {};
@@ -432,25 +475,6 @@
   }
   $('btnLuz').onclick = function () { luz = !luz; stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: luz }] }).catch(function () {}); };
   document.addEventListener('visibilitychange', function () { if (document.hidden) fecharCamera(); else if (tela === 'contar') abrirCamera(); });
-
-  /* ---------- códigos de exemplo na tela ---------- */
-  function svgEan(c) {
-    var L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'];
-    var P = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
-    function inv(s) { return s.replace(/./g, function (b) { return b === '1' ? '0' : '1'; }); }
-    var b = '101', i;
-    for (i = 1; i < 7; i++) b += P[+c[0]][i - 1] === 'L' ? L[+c[i]] : inv(L[+c[i]]).split('').reverse().join('');
-    b += '01010'; for (i = 7; i < 13; i++) b += inv(L[+c[i]]); b += '101';
-    var r = ''; for (i = 0; i < b.length; i++) if (b[i] === '1') r += '<rect x="' + (i + 7) + '" width="1.02" height="40"/>';
-    return '<svg viewBox="0 0 109 40" preserveAspectRatio="none" shape-rendering="crispEdges">' + r + '</svg>';
-  }
-  $('btnCods').onclick = function () {
-    var g = $('cods'); g.textContent = '';
-    PRODS.turpial.filter(function (p) { return p.cod; }).concat([{ sku: 'Não cadastrado', cod: ean('200000000099') }]).forEach(function (p) {
-      var d = el('div'); d.innerHTML = svgEan(p.cod); d.appendChild(el('b', '', p.sku + (rotEmb(p) ? ' (' + rotEmb(p).toLowerCase() + ')' : ''))); d.appendChild(el('div', '', p.cod)); g.appendChild(d);
-    });
-    ir('codigos');
-  };
 
   history.replaceState({ t: 'inicio' }, '');
   mostrar('inicio');
