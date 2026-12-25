@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#0f1115">
 <meta name="robots" content="noindex">
 <title>Contagem de estoque</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icones/contagem-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icones/contagem-180.png">
+<link rel="manifest" href="icones/contagem.webmanifest">
 <!-- VERSÃO DE TESTE: produtos de exemplo, tudo salvo só neste aparelho. Não fala com Bling nem com planilha. -->
 <style>
   :root {
@@ -22,7 +25,7 @@
   .tela.ativa { display: block; }
   h1 { font-size: 22px; margin: 16px 0 4px; }
   h2 { font-size: 15px; color: var(--sub); margin: 20px 0 8px; font-weight: 600; }
-  .teste { background: #3a2c00; color: #ffd66b; font-size: 14px; font-weight: 600; text-align: center; padding: 6px 12px; }
+  .teste { background: #3a2c00; color: #ffd66b; font-size: 14px; font-weight: 600; text-align: center; height: 32px; line-height: 32px; white-space: nowrap; overflow: hidden; }
   .grade { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .op { min-height: 60px; padding: 12px; border-radius: 12px; border: 2px solid var(--borda); background: var(--card); color: var(--txt); font-size: 17px; font-weight: 700; }
   .op small { display: block; font-size: 13px; font-weight: 400; color: var(--sub); }
@@ -68,15 +71,40 @@
   .ja .l span { flex: 1; } .ja .btn.sec { width: auto; min-height: 44px; }
   .desconhecido { background: #3a2c00; color: #ffe19a; padding: 12px; border-radius: 12px; margin: 12px 0; }
   .desconhecido b { font-family: ui-monospace, monospace; word-break: break-all; }
-  #toast { position: fixed; left: 12px; right: 12px; bottom: 16px; z-index: 9; max-width: 536px; margin: 0 auto; background: var(--ok); color: #fff; font-weight: 700; padding: 14px 16px; border-radius: 12px; display: none; }
+  #toast { position: fixed; left: 12px; right: 12px; top: 8px; pointer-events: none; z-index: 9; max-width: 536px; margin: 0 auto; background: var(--ok); color: #fff; font-weight: 700; padding: 14px 16px; border-radius: 12px; display: none; }
   #toast.ruim { background: var(--erro); }
+  /* produto: cabe inteiro na tela, com teclado próprio (o do celular não abre) */
+  #produto.ativa { display: flex; flex-direction: column; height: calc(100vh - 32px); height: calc(100dvh - 32px); min-height: 440px; padding-bottom: 10px; gap: 8px; }
+  #produto .topo { padding: 6px 12px; position: static; }
+  #produto .pnome { font-size: 17px; margin: 0; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #produto .emb.g { font-size: 17px; padding: 4px; margin: 0; }
+  #produto .ja { margin: 0; padding: 6px 6px 6px 12px; }
+  #produto .ja .cab { display: flex; align-items: center; gap: 8px; } #produto .ja .cab b { flex: 1; font-size: 15px; }
+  #produto.vendo .ja { flex: 1; overflow-y: auto; } #produto.vendo .conta { display: none; }
+  .conta.vis { display: flex; align-items: center; gap: 10px; }
+  .conta.vis label { flex: 1; font-size: 15px; font-weight: 600; }
+  #qtd { width: 46%; min-height: 0; height: 56px; padding: 4px 8px; font-size: 34px; caret-color: transparent; }
+  #produto .erroCampo { margin: 0; min-height: 0; font-size: 14px; } #produto .erroCampo:empty { display: none; }
+  .teclas { flex: 1; min-height: 176px; max-height: 340px; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(4, 1fr); gap: 6px; }
+  .teclas button { border: 0; border-radius: 10px; background: #2b303b; color: var(--txt); font-size: 24px; font-weight: 700; user-select: none; }
+  .teclas button:active { background: #4a5263; } .teclas button:disabled { opacity: 0; }
+  .prazo { display: grid; grid-template-columns: auto 1fr 1fr; align-items: center; gap: 8px; font-size: 14px; color: var(--sub); }
+  .prazo .op { min-height: 44px; padding: 4px; font-size: 15px; }
+  #btnSalvar { margin: 0; min-height: 54px; }
+  #produto > * { flex-shrink: 0; }
+  @media (max-height: 610px) {
+    #produto.ativa { gap: 5px; padding-bottom: 6px; } #produto .teclas { min-height: 140px; gap: 5px; flex-shrink: 1; }
+    #produto .topo { padding: 2px 12px; } #produto .ja { padding: 2px 2px 2px 10px; } #produto #qtd { height: 46px; font-size: 28px; }
+    #produto .emb.g { font-size: 15px; padding: 1px; } #produto #btnSalvar { min-height: 46px; padding: 6px; } #produto .prazo .op { min-height: 40px; }
+  }
+  #contar.buscando .camera { display: none; } #contar.buscando #busca { margin-top: 10px; }
   .codigos { background: #fff; color: #111; border-radius: 12px; padding: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 28px 20px; }
   .codigos div { text-align: center; font-size: 14px; } .codigos svg { width: 210px; height: 90px; display: block; margin: 0 auto 4px; }
   body.cods .tela.ativa { max-width: 900px; }
 </style>
 </head>
 <body>
-<div class="teste">TESTE: produtos de exemplo, salvos só neste aparelho</div>
+<div class="teste">TESTE: produtos de exemplo</div>
 
 <section id="inicio" class="tela">
   <h1>Contagem de estoque</h1>
@@ -111,13 +139,11 @@
   <div class="aviso" id="pSub" style="margin:0"></div>
   <div id="pEmb"></div>
   <div class="ja" id="pJa"></div>
-  <h2><label for="qtd" id="qRot"></label></h2>
-  <input id="qtd" inputmode="decimal" autocomplete="off">
+  <div class="conta vis"><label for="qtd" id="qRot"></label><input id="qtd" readonly inputmode="none" autocomplete="off"></div>
   <p class="erroCampo" id="qErro" role="alert"></p>
-  <h2 id="rPrazo">Conferir a cada:</h2>
-  <div class="grade" role="group" aria-labelledby="rPrazo"><button class="op" id="p30">30 dias</button><button class="op" id="p90">90 dias<small>fora de linha ou parado</small></button></div>
-  <button class="btn" id="btnSalvar">Salvar</button>
-  <button class="btn sec" id="btnZero" style="margin-top:10px">Contei e não tem nenhum</button>
+  <div class="conta teclas" id="teclas"></div>
+  <div class="conta prazo" role="group" aria-label="Conferir a cada"><span>Conferir a cada</span><button class="op" id="p30">30 dias</button><button class="op" id="p90">90 dias</button></div>
+  <button class="btn conta" id="btnSalvar">Salvar</button>
 </section>
 
 <section id="vincular" class="tela">
@@ -218,7 +244,7 @@
     document.querySelectorAll('.tLoja').forEach(function (e) { e.textContent = LOJAS[db.loja] || ''; });
     document.querySelectorAll('.tQuem').forEach(function (e) { e.textContent = 'Contando: ' + db.quem; });
     if (t === 'inicio') desenharInicio();
-    if (t === 'contar') { $('busca').value = ''; desenharLista(); abrirCamera(); }
+    if (t === 'contar') { $('busca').value = ''; $('busca').blur(); desenharLista(); abrirCamera(); }
     if (t === 'inicio' || t === 'codigos') fecharCamera();
     window.scrollTo(0, 0);
   }
@@ -269,6 +295,7 @@
   function desenharLista() {
     var t = $('busca').value.trim();
     $('painel').style.display = t ? 'none' : '';
+    $('contar').classList.toggle('buscando', !!t || document.activeElement === $('busca'));
     if (t) { encher($('lista'), buscar(t), abrir, 'Nenhum produto da ' + LOJAS[db.loja] + ' com “' + t + '”.'); return; }
     var falta = [], feito = [];
     prods().slice().sort(ordem).forEach(function (p) { (lancs(p.sku).length ? feito : falta).push(p); });
@@ -280,7 +307,8 @@
   }
   $('abaFalta').onclick = function () { aba = 'falta'; desenharLista(); };
   $('abaFeito').onclick = function () { aba = 'feito'; desenharLista(); };
-  $('busca').oninput = desenharLista;
+  $('busca').oninput = $('busca').onfocus = desenharLista;
+  $('busca').onblur = function () { setTimeout(desenharLista, 200); }; // a câmera volta depois do toque
   $('busca').onkeydown = function (e) {
     if (e.key !== 'Enter') return; e.preventDefault();
     var t = this.value.trim(); if (!t) return;
@@ -289,7 +317,7 @@
   };
 
   /* ---------- código lido ---------- */
-  var codNovo = '', atual = null, editando = null, prazo = 30, origem = 'busca';
+  var codNovo = '', atual = null, editando = null, prazo = 30, origem = 'busca', vendo = false, trocar = false;
   function lido(c) { var p = porCodigo(c); if (p) { bip(1760, .12); vibrar(60); abrir(p, 'bipe'); } else desconhecido(c); }
   function desconhecido(c) { bip(180, .2); bip(180, .2, .25); vibrar([200, 100, 200]); codNovo = c; $('vCod').textContent = c; $('vBusca').value = ''; desenharVinc(); ir('vincular'); }
   function desenharVinc() {
@@ -301,24 +329,31 @@
   $('vBusca').oninput = desenharVinc;
 
   /* ---------- produto ---------- */
-  function abrir(p, de, troca) { atual = p; editando = null; origem = de === 'bipe' ? 'bipe' : 'busca'; prazo = db.prazos[k(p.sku)] || 30; $('qtd').value = ''; desenharProduto(); ir('produto', troca); if (matchMedia('(pointer: fine)').matches) $('qtd').focus(); }
+  function abrir(p, de, troca) { atual = p; editando = null; origem = de === 'bipe' ? 'bipe' : 'busca'; prazo = db.prazos[k(p.sku)] || 30; vendo = false; $('qtd').value = ''; desenharProduto(); ir('produto', troca); }
   function desenharProduto() {
     var p = atual, ls = lancs(p.sku);
     $('pNome').textContent = p.nome; $('pSub').textContent = p.sku + ' · ' + (p.local ? 'Local ' + p.local : 'Sem localização cadastrada');
     var e = $('pEmb'); e.textContent = ''; if (rotEmb(p)) e.appendChild(el('span', 'emb g ' + (p.emb > 1 ? 'caixa' : 'unidade'), rotEmb(p)));
     var j = $('pJa'); j.textContent = ''; j.style.display = ls.length ? '' : 'none';
-    if (ls.length) j.appendChild(el('b', '', 'Já contado: ' + num(soma(ls)) + (editando ? '' : '. O que você digitar agora soma.')));
-    ls.forEach(function (l) {
+    if (!ls.length) vendo = false;
+    $('produto').classList.toggle('vendo', vendo);
+    if (ls.length) {
+      var cab = el('div', 'cab'), vb = el('button', 'btn sec', editando ? 'Cancelar' : vendo ? 'Fechar' : 'Corrigir');
+      cab.appendChild(el('b', '', 'Já contado: ' + num(soma(ls)) + (vendo || editando ? '' : ' (vai somar)')));
+      vb.onclick = function () { if (editando) { editando = null; $('qtd').value = ''; vendo = false; } else vendo = !vendo; desenharProduto(); };
+      cab.appendChild(vb); j.appendChild(cab);
+    }
+    if (vendo) ls.forEach(function (l) {
       var d = el('div', 'l'), h = new Date(l.quando);
       d.appendChild(el('span', '', num(l.qtd) + ' · ' + l.quem + ', ' + h.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + h.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })));
       var c = el('button', 'btn sec', 'Corrigir'), a = el('button', 'btn sec', 'Apagar');
-      c.onclick = function () { editando = l; $('qtd').value = num(l.qtd).replace(/\./g, ''); desenharProduto(); $('qtd').focus(); };
+      c.onclick = function () { editando = l; vendo = false; trocar = true; $('qtd').value = num(l.qtd).replace(/\./g, ''); desenharProduto(); };
       a.onclick = function () { l.cancelado = new Date().toISOString(); if (editando === l) { editando = null; $('qtd').value = ''; } if (gravar()) avisar('Lançamento apagado'); desenharProduto(); };
       d.appendChild(c); d.appendChild(a); j.appendChild(d);
     });
-    $('qRot').textContent = editando ? 'Corrigir ' + num(editando.qtd) + ' para:' : p.emb > 1 ? 'Quantas CAIXAS fechadas?' : p.emb === 1 ? 'Quantas UNIDADES soltas?' : p.meia ? 'Quantas bolas inteiras? (metade = 0,5)' : 'Quantos tem aqui?';
+    $('qRot').textContent = editando ? 'Corrigir ' + num(editando.qtd) + ' para:' : p.emb > 1 ? 'Quantas CAIXAS fechadas?' : p.emb === 1 ? 'Quantas UNIDADES soltas?' : p.meia ? 'Quantas bolas? (metade = 0,5)' : 'Quantos tem aqui?';
     $('btnSalvar').textContent = editando ? 'Salvar correção' : ls.length ? 'Somar' : 'Salvar';
-    $('btnZero').style.display = ls.length ? 'none' : '';
+    $('tVirg').disabled = !p.meia;
     $('qErro').textContent = ''; pintarPrazo();
   }
   function pintarPrazo() { [30, 90].forEach(function (d) { $('p' + d).classList.toggle('sel', prazo === d); $('p' + d).setAttribute('aria-pressed', prazo === d); }); }
@@ -344,10 +379,25 @@
     avisar('Salvo: ' + atual.sku + ' = ' + num(tot)); vibrar(60);
     pausa = Date.now() + 1500; history.back();
   }
-  $('btnSalvar').onclick = function () { var n = lerQtd(); if (typeof n === 'string') { $('qErro').textContent = n; $('qtd').focus(); return; } salvar(n); };
-  $('btnZero').onclick = function () { salvar(0); };
-  $('qtd').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); $('btnSalvar').click(); } };
-  $('qtd').oninput = function () { $('qErro').textContent = ''; };
+  $('btnSalvar').onclick = function () { var n = lerQtd(); if (typeof n === 'string') { $('qErro').textContent = n; return; } salvar(n); };
+  function tecla(t) {
+    var q = $('qtd'), v = trocar ? '' : q.value; trocar = false; $('qErro').textContent = '';
+    if (t === '⌫') v = v.slice(0, -1);
+    else if (t === ',') { if (v.indexOf(',') < 0) v = (v || '0') + ','; }
+    else if (v.length < 14) v = v === '0' ? t : v + t;
+    q.value = v;
+  }
+  ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫'].forEach(function (t) {
+    var b = el('button', '', t); if (t === ',') b.id = 'tVirg'; if (t === '⌫') b.setAttribute('aria-label', 'Apagar');
+    b.onclick = function () { vibrar(15); tecla(t); }; $('teclas').appendChild(b);
+  });
+  document.addEventListener('keydown', function (e) { // teclado do computador
+    if (tela !== 'produto' || vendo || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^\d$/.test(e.key)) tecla(e.key);
+    else if (e.key === ',' || e.key === '.') { if (atual.meia) tecla(','); }
+    else if (e.key === 'Backspace') { e.preventDefault(); tecla('⌫'); }
+    else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('btnSalvar').click(); }
+  });
 
   /* ---------- câmera ---------- */
   var det, stream, abrindo, pausa = 0, wake, luz = false;
