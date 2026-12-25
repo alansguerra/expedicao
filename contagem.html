@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icones/contagem-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icones/contagem-180.png">
 <link rel="manifest" href="icones/contagem.webmanifest">
-<!-- EM TESTE: produtos reais (só leitura, pelo Contagem - Servidor). As contagens ficam só neste aparelho. -->
+<!-- Produtos e contagens pelo "Contagem - Servidor". Nada aqui altera o Bling. Sem internet, a contagem fica na fila do celular e vai depois. -->
 <style>
   :root {
     --bg: #0f1115; --card: #1a1d24; --borda: #2a2f3a; --txt: #eef1f6; --sub: #a6afbe;
@@ -74,7 +74,7 @@
   #toast { position: fixed; left: 12px; right: 12px; top: 8px; pointer-events: none; z-index: 9; max-width: 536px; margin: 0 auto; background: var(--ok); color: #fff; font-weight: 700; padding: 14px 16px; border-radius: 12px; display: none; }
   #toast.ruim { background: var(--erro); }
   /* produto: cabe inteiro na tela, com teclado próprio (o do celular não abre) */
-  #produto.ativa { display: flex; flex-direction: column; height: calc(100vh - 32px); height: calc(100dvh - 32px); min-height: 440px; padding-bottom: 10px; gap: 8px; }
+  #produto.ativa { display: flex; flex-direction: column; height: calc(100vh - var(--faixa, 0px)); height: calc(100dvh - var(--faixa, 0px)); min-height: 440px; padding-bottom: 10px; gap: 8px; }
   #produto .topo { padding: 6px 12px; position: static; }
   #produto .pnome { font-size: 17px; margin: 0; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   #produto .emb.g { font-size: 17px; padding: 4px; margin: 0; }
@@ -101,10 +101,19 @@
   .grupo { display: flex; justify-content: space-between; margin: 16px 2px 8px; font-weight: 800; font-size: 16px; } .grupo span { color: var(--sub); font-weight: 600; font-size: 14px; }
   .vend { color: #ffd66b; font-weight: 600; }
   .item .loc { font-weight: 800; }
+  .abas { grid-template-columns: repeat(4, 1fr) !important; gap: 6px !important; }
+  .aba { font-size: 13px !important; padding: 4px 2px; line-height: 1.2; } .aba b { display: block; font-size: 18px; }
+  .aba.alerta b { color: #ff9a9a; }
+  .marca { font-weight: 700; } .marca.recontar { color: #ff9a9a; } .marca.parcial { color: #ffd66b; } .marca.enviando { color: var(--sub); }
+  #folha { position: fixed; inset: 0; z-index: 8; background: rgba(0,0,0,.6); display: none; align-items: flex-end; justify-content: center; }
+  #folha.on { display: flex; }
+  #folha .cx { width: 100%; max-width: 560px; background: var(--card); border-top: 4px solid #ff7a7a; border-radius: 16px 16px 0 0; padding: 16px 14px 20px; }
+  #folha h3 { margin: 0 0 6px; font-size: 24px; color: #ff9a9a; } #folha p { margin: 0 0 4px; } #folha .btn { margin-top: 10px; }
+  #folha .btn.sec { width: 100%; min-height: 54px; font-size: 17px; margin-top: 10px; background: var(--bg); }
 </style>
 </head>
 <body>
-<div class="teste">TESTE: contagem salva só neste celular</div>
+<div class="teste" id="faixa"></div>
 
 <section id="inicio" class="tela">
   <h1>Contagem de estoque</h1>
@@ -118,7 +127,7 @@
   <p class="aviso" id="avInicio"></p>
   <p class="aviso" id="avDados"></p>
   <button class="btn sec" id="btnAtualizar" style="margin-top:14px">Atualizar produtos</button>
-  <button class="btn sec" id="btnLimpar" style="margin-top:10px">Apagar as contagens de teste</button>
+  <div id="cxInv" style="display:none"><h2>Inventário completo</h2><p class="aviso" id="avInv" style="margin:0 0 10px"></p><button class="btn sec" id="btnInv"></button></div>
 </section>
 
 <section id="contar" class="tela">
@@ -129,7 +138,8 @@
   <div id="painel">
     <div class="prog"><b id="pTxt"></b><span id="pPct"></span></div>
     <div class="barra"><div id="pBarra"></div></div>
-    <div class="abas"><button class="aba" id="abaFalta"></button><button class="aba" id="abaFeito"></button></div>
+    <div class="abas" id="abas"></div>
+    <button class="btn sec" id="btnRestantes" style="margin-bottom:10px"></button><p class="aviso" id="avAba" style="margin:0 0 8px"></p>
   </div>
   <ul class="lista" id="lista" style="margin-top:10px"></ul>
 </section>
@@ -153,6 +163,14 @@
   <input id="vBusca" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="SKU ou título" aria-label="Buscar o produto deste código">
   <ul class="lista" id="vLista" style="margin-top:10px"></ul>
 </section>
+
+<div id="folha" role="dialog" aria-modal="true" aria-labelledby="fTit"><div class="cx">
+  <h3 id="fTit">Não bateu</h3><p id="fNome"></p><p id="fQtd"></p>
+  <button class="btn" id="fNovo">Contar de novo</button>
+  <button class="btn sec" id="fMais">Tem mais em outro lugar</button>
+  <button class="btn sec" id="fIsso">É isso mesmo</button>
+  <button class="btn sec" id="fDepois">Decidir depois</button>
+</div></div>
 
 <div id="toast" role="status"></div>
 
@@ -180,26 +198,100 @@
     });
   }
   try { var g0 = JSON.parse(localStorage.getItem(CD) || 'null'); if (g0) montar(g0); } catch (e) {}
+  function chamar(fn, args) {
+    var ctrl = new AbortController(), t = setTimeout(function () { ctrl.abort(); }, 40000);
+    return fetch(API, { method: 'POST', signal: ctrl.signal, body: JSON.stringify({ fn: fn, pin: db.pin, args: args || {} }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (!j.ok) { var e = new Error(j.erro); e.servidor = true; throw e; } return j.dados; })
+      .finally(function () { clearTimeout(t); });
+  }
   function atualizar() {
     if (buscando) return buscando;
-    var ctrl = new AbortController(), t = setTimeout(function () { ctrl.abort(); }, 30000);
-    return buscando = fetch(API, { method: 'POST', signal: ctrl.signal, body: JSON.stringify({ fn: 'dados', pin: db.pin }) })
-      .then(function (r) { return r.json(); })
-      .then(function (j) {
-        if (!j.ok) throw new Error(j.erro);
-        montar(j.dados); try { localStorage.setItem(CD, JSON.stringify(j.dados)); } catch (e) {}
-      }).finally(function () { clearTimeout(t); buscando = false; });
+    return buscando = enviar().then(function () { return chamar('dados'); }).then(function (d) {
+      var c = {}; Object.keys(LOJAS).forEach(function (l) { c[l] = d.lojas[l].contagem; delete d.lojas[l].contagem; });
+      montar(d); try { localStorage.setItem(CD, JSON.stringify(d)); } catch (e) {}
+      db.srv = c; gravar();
+    }).finally(function () { buscando = false; });
   }
+
+  /* ---------- fila de envio: nada se perde sem internet ---------- */
+  var enviando = false, falhou = '';
+  function evento(acao, o) {
+    var e = Object.assign({ id: db.aparelho + '-' + Date.now().toString(36) + '-' + (db.seq = (db.seq || 0) + 1), quando: new Date().toISOString(), loja: db.loja, acao: acao, quem: db.quem, aparelho: db.aparelho }, o);
+    db.fila.push(e); return e;
+  }
+  function enviar() {
+    if (enviando) return enviando;
+    if (!db.fila.length || !db.pin) return Promise.resolve();
+    var lote = db.fila.slice(0, 200);
+    return enviando = chamar('registrar', { eventos: lote }).then(function (d) {
+      var foi = {}; d.recebidos.forEach(function (i) { foi[i] = 1; });
+      db.fila = db.fila.filter(function (e) { return !foi[e.id]; }); db.srv = d.contagem; falhou = ''; gravar();
+      lote.forEach(function (e) { // só interrompe por contagem que acabou de ser feita
+        if (e.acao === 'contar' && e.loja === db.loja && Date.now() - new Date(e.quando) < 90000 && sit(e.pid) === 'recontar' && avisos.indexOf(e.pid) < 0) avisos.push(e.pid);
+      });
+    }).catch(function (e) { falhou = e.servidor ? e.message : 'sem internet'; throw e; }).finally(function () {
+      enviando = false; topo();
+      if (tela === 'contar') { desenharLista(); proximoAviso(); }
+      if (!falhou && db.fila.length) mandar();
+    });
+  }
+  function mandar() { enviar().catch(function () {}); topo(); }
+  setInterval(function () { if (db.fila.length && !document.hidden) mandar(); }, 20000);
+  window.addEventListener('online', function () { mandar(); });
+  function topo() {
+    var n = db.fila.filter(function (e) { return e.acao === 'contar'; }).length;
+    document.querySelectorAll('.tQuem').forEach(function (e) { e.textContent = db.quem + (n ? ' · ' + n + ' a enviar' + (falhou ? ' (' + falhou + ')' : '') : ' · tudo enviado'); });
+    var ini = inicio(db.loja), f = $('faixa'), teste = db.loja && !ini;
+    f.style.display = teste ? '' : 'none'; f.textContent = 'TESTE: inventário ainda não iniciado'; document.body.style.setProperty('--faixa', teste ? '32px' : '0px');
+  }
+
+  /* ---------- o que vale agora: o que o servidor já tem + o que ainda está na fila ---------- */
+  var memo = null;
+  function inicio(l) { var i = ((db.srv || {})[l] || {}).inicio || ''; db.fila.forEach(function (e) { if (e.acao === 'inicio' && e.loja === l && e.quando > i) i = e.quando; }); return i; }
+  function diaDe(q) { return new Date(q).toLocaleDateString('pt-BR'); }
+  function visao(l) {
+    if (memo && memo.l === l) return memo;
+    var srv = (db.srv || {})[l] || { lancs: [], sit: {}, prazos: {}, codigos: {} }, ini = inicio(l), fora = {}, por = {};
+    var m = { l: l, g: {}, sit: {}, prazos: Object.assign({}, srv.prazos), codigos: Object.assign({}, srv.codigos) };
+    var fila = db.fila.filter(function (e) { return e.loja === l; }), mexeu = {}, marca = {};
+    fila.forEach(function (e) {
+      if (e.acao === 'contar' || e.acao === 'cancelar') { (e.refs || []).forEach(function (x) { fora[x] = 1; }); mexeu[e.pid] = 1; }
+      if (e.acao === 'parcial' || e.acao === 'confirma') marca[e.refs[0]] = e.acao;
+      if (e.acao === 'prazo') m.prazos[e.pid] = +e.valor;
+      if (e.acao === 'codigo') m.codigos[e.valor] = e.pid;
+    });
+    srv.lancs.map(function (x) { return { id: x[0], pid: x[1], qtd: x[2], quem: x[3], quando: x[4], parcial: !!x[5] }; })
+      .concat(fila.filter(function (e) { return e.acao === 'contar'; }).map(function (e) { return { id: e.id, pid: e.pid, qtd: e.valor, quem: e.quem, quando: e.quando }; }))
+      .forEach(function (x) { if (marca[x.id]) x.parcial = marca[x.id] === 'parcial'; if (!fora[x.id] && x.quando >= ini) (por[x.pid] = por[x.pid] || []).push(x); });
+    Object.keys(por).forEach(function (pid) {
+      var ls = por[pid].sort(function (a, b) { return a.quando < b.quando ? -1 : 1; }), g = [ls[ls.length - 1]], u = g[0];
+      for (var i = ls.length - 2; i >= 0 && (diaDe(ls[i].quando) === diaDe(g[0].quando) || ls[i].parcial || (srv.lancs.some(function (y) { return y[0] === ls[i].id; }) && srv.lancs.some(function (y) { return y[0] === g[0].id; }))); i--) g.unshift(ls[i]);
+      m.g[pid] = g;
+      m.sit[pid] = marca[u.id] === 'parcial' ? 'parcial' : marca[u.id] === 'confirma' ? 'ajustar' : mexeu[pid] ? 'enviando' : srv.sit[pid] || 'enviando';
+    });
+    return memo = m;
+  }
+  function grupo(pid) { return visao(db.loja).g[pid] || []; }
+  function sit(pid) { return visao(db.loja).sit[pid] || ''; }
+  function ultimo(pid) { var g = grupo(pid); return g[g.length - 1]; }
+  function prazoDe(pid) { return visao(db.loja).prazos[pid] === 90 ? 90 : 30; }
+  function pendente(pid) { return /recontar|parcial/.test(sit(pid)); }
+  function feitoP(pid) { var u = ultimo(pid); return !!u && !pendente(pid) && Date.now() - new Date(u.quando) < prazoDe(pid) * 864e5; }
+  /** O que a próxima contagem vai somar: só se foi hoje ou se ficou "tem mais em outro lugar". Senão começa do zero. */
+  function lancs(pid) { var u = ultimo(pid); return u && (u.parcial || diaDe(u.quando) === diaDe(Date.now())) ? grupo(pid) : []; }
+
   function msgErro(e) { return /PIN|permitida/.test(e.message) ? e.message + '.' : 'Sem conexão com o servidor.'; }
   function lidoEm() { var x = dados && dados.lojas[db.loja || 'turpial']; return x && x.lidoEm ? x.lidoEm.slice(8, 10) + '/' + x.lidoEm.slice(5, 7) + ' às ' + x.lidoEm.slice(11, 16) : ''; }
 
   /* ---------- dados neste aparelho ---------- */
-  var CH = 'contagem_v1';
-  function vazio() { return { aparelho: 'cel-' + Math.random().toString(36).slice(2, 8), quem: '', loja: '', pin: '', lanc: [], vinculos: {}, prazos: {} }; }
+  var CH = 'contagem_v2';
+  function vazio() { return { aparelho: 'cel-' + Math.random().toString(36).slice(2, 8), quem: '', loja: '', pin: '', fila: [], srv: {} }; }
   var db;
   try { db = Object.assign(vazio(), JSON.parse(localStorage.getItem(CH) || '{}')); } catch (e) { db = vazio(); }
   if (!db.pin) try { db.pin = localStorage.getItem('exp_pin') || ''; } catch (e) {} // celular que já usa o app de expedição
   function gravar() {
+    memo = null;
     try { localStorage.setItem(CH, JSON.stringify(db)); return true; }
     catch (e) { avisar('NÃO SALVOU: o celular está sem espaço ou em aba anônima.', true); return false; }
   }
@@ -209,14 +301,13 @@
   function limpo(t) { return String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
   function num(n) { return n.toLocaleString('pt-BR', { maximumFractionDigits: 1 }); }
   function soma(a) { return a.reduce(function (s, l) { return s + l.qtd; }, 0); }
-  function k(sku) { return db.loja + '|' + sku; }
-  function lancs(sku) { return db.lanc.filter(function (l) { return l.loja === db.loja && l.sku === sku && !l.cancelado; }); }
+  function porId(id) { return prods().filter(function (p) { return p.id === id; })[0]; }
   function prods() { return PRODS[db.loja] || []; }
   function porSku(s) { return prods().filter(function (p) { return p.sku.toLowerCase() === String(s).toLowerCase(); })[0]; }
   function semZero(c) { return String(c).replace(/^0+/, ''); }
   function porCodigo(c) { // devolve lista: o mesmo código pode estar em mais de um cadastro
     c = String(c).trim();
-    var v = porSku(db.vinculos[k(c)] || ''); if (v) return [v];
+    var v = porId(visao(db.loja).codigos[c] || ''); if (v) return [v];
     var a = prods().filter(function (p) { return p.cod && semZero(p.cod) === semZero(c); });
     if (a.length) return a;
     v = porSku(c); return v ? [v] : [];
@@ -255,9 +346,9 @@
     document.querySelectorAll('.tela').forEach(function (s) { s.classList.toggle('ativa', s.id === t); });
     document.body.className = t === 'inicio' ? '' : db.loja;
     document.querySelectorAll('.tLoja').forEach(function (e) { e.textContent = LOJAS[db.loja] || ''; });
-    document.querySelectorAll('.tQuem').forEach(function (e) { e.textContent = 'Contando: ' + db.quem; });
+    topo(); $('folha').classList.remove('on');
     if (t === 'inicio') desenharInicio();
-    if (t === 'contar') { $('busca').value = ''; $('busca').blur(); desenharLista(); abrirCamera(); }
+    if (t === 'contar') { $('busca').value = ''; $('busca').blur(); desenharLista(); abrirCamera(); proximoAviso(); }
     if (t === 'inicio') fecharCamera();
     window.scrollTo(0, 0);
   }
@@ -266,12 +357,18 @@
   document.querySelectorAll('.voltar').forEach(function (b) { b.onclick = function () { history.back(); }; });
 
   /* ---------- início ---------- */
+  function resumo(l) { var g = db.loja; db.loja = l; memo = null; var a = separar(); db.loja = g; memo = null; return a.feito.length + ' de ' + (a.falta.length + a.recontar.length + a.feito.length) + ' contados'; }
   function desenharInicio() {
+    var ini = db.loja && inicio(db.loja);
+    $('cxInv').style.display = dados && db.loja ? '' : 'none';
+    if (db.loja) {
+      $('avInv').textContent = ini ? 'Iniciado na ' + LOJAS[db.loja] + ' em ' + new Date(ini).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '.' : 'Ainda não iniciado na ' + LOJAS[db.loja] + '. O que for contado antes é teste.';
+      if (!armado) $('btnInv').textContent = (ini ? 'Começar outro inventário da ' : 'Iniciar inventário da ') + LOJAS[db.loja];
+    }
     var g = $('gLoja'); g.textContent = '';
     Object.keys(LOJAS).forEach(function (l) {
-      var feitos = {}; db.lanc.forEach(function (x) { if (x.loja === l && !x.cancelado) feitos[x.sku] = 1; });
       var b = el('button', 'op' + (db.loja === l ? ' sel' : ''), LOJAS[l]); b.dataset.l = l; b.setAttribute('aria-pressed', db.loja === l);
-      b.appendChild(el('small', '', dados ? Object.keys(feitos).length + ' de ' + PRODS[l].filter(function (p) { return p.conta || feitos[p.sku]; }).length + ' contados' : 'toque para escolher'));
+      b.appendChild(el('small', '', dados ? resumo(l) : 'toque para escolher'));
       b.onclick = function () { db.loja = l; db.quem = $('quem').value.trim(); $('avInicio').textContent = ''; gravar(); desenharInicio(); };
       g.appendChild(b);
     });
@@ -300,25 +397,28 @@
   };
   setInterval(function () { // enquanto conta, busca vendas novas a cada 10 minutos
     if (tela === 'inicio' || document.hidden || !navigator.onLine) return;
-    atualizar().then(function () { if (tela === 'contar') desenharLista(); }, function () {});
+    atualizar().then(function () { topo(); if (tela === 'contar') desenharLista(); }, function () {});
   }, 600000);
   $('btnTrocar').onclick = function () { history.back(); };
   var armado;
-  $('btnLimpar').onclick = function () {
-    var b = this, normal = 'Apagar as contagens de teste';
-    if (!armado) { b.textContent = 'Toque de novo para apagar as contagens de teste'; armado = setTimeout(function () { armado = null; b.textContent = normal; }, 4000); return; }
-    clearTimeout(armado); armado = null; b.textContent = normal; db.lanc = []; db.vinculos = {}; db.prazos = {}; if (gravar()) avisar('Teste apagado'); desenharInicio();
+  $('btnInv').onclick = function () { // recomeça a lista; o que já foi contado continua no histórico da planilha
+    if (!$('quem').value.trim()) { avisar('Digite quem está contando.', true); return; }
+    if (!armado) { this.textContent = 'Toque de novo: a lista da ' + LOJAS[db.loja] + ' volta para o zero'; armado = setTimeout(function () { armado = null; desenharInicio(); }, 5000); return; }
+    clearTimeout(armado); armado = null; db.quem = $('quem').value.trim();
+    evento('inicio', { pid: '' }); if (gravar()) avisar('Inventário iniciado na ' + LOJAS[db.loja]); mandar(); desenharInicio();
   };
 
   /* ---------- lista ---------- */
   var aba = 'falta';
   function vendTxt(n) { return num(n) + (n > 1 ? ' vendidos, ainda na prateleira' : ' vendido, ainda na prateleira'); }
   function linha(p, aoTocar) {
-    var li = el('li'), b = el('button', 'item'), m = el('span', 'm'), ls = lancs(p.sku);
+    var li = el('li'), b = el('button', 'item'), m = el('span', 'm'), ls = grupo(p.id), st = sit(p.id);
     m.appendChild(el('span', '', p.nome));
     if (rotEmb(p)) m.appendChild(el('span', 'emb ' + (p.emb > 1 ? 'caixa' : 'unidade'), rotEmb(p)));
-    var sb = el('span', 'sub'); sb.appendChild(el('b', 'loc', p.local ? semLoja(p.local) : 'Sem local')); sb.appendChild(document.createTextNode(' · ' + p.sku + (ls.length && db.prazos[k(p.sku)] === 90 ? ' · a cada 90 dias' : ''))); m.appendChild(sb);
+    var sb = el('span', 'sub'); sb.appendChild(el('b', 'loc', p.local ? semLoja(p.local) : 'Sem local')); sb.appendChild(document.createTextNode(' · ' + p.sku + (ls.length && prazoDe(p.id) === 90 ? ' · a cada 90 dias' : ''))); m.appendChild(sb);
     if (p.vend) m.appendChild(el('span', 'sub vend', vendTxt(p.vend)));
+    var mt = { recontar: 'Não bateu: recontar', parcial: 'Falta somar o que está em outro lugar', enviando: 'Aguardando envio' }[st];
+    if (mt) m.appendChild(el('span', 'sub marca ' + st, mt));
     b.appendChild(m);
     if (ls.length) b.appendChild(el('span', 'q', num(soma(ls))));
     b.onclick = function () { aoTocar(p); }; li.appendChild(b); return li;
@@ -332,16 +432,51 @@
     $('painel').style.display = t ? 'none' : '';
     $('contar').classList.toggle('buscando', !!t || document.activeElement === $('busca'));
     if (t) { encher($('lista'), buscar(t), abrir, 'Nenhum produto da ' + LOJAS[db.loja] + ' com “' + t + '”.'); return; }
-    var falta = [], feito = [];
-    prods().slice().sort(ordem).forEach(function (p) { if (lancs(p.sku).length) feito.push(p); else if (p.conta) falta.push(p); });
-    var tot = falta.length + feito.length, pct = tot ? Math.round(feito.length / tot * 100) : 0;
-    $('pTxt').textContent = feito.length + ' de ' + tot + ' produtos contados'; $('pPct').textContent = pct + '%'; $('pBarra').style.width = pct + '%';
-    $('abaFalta').textContent = 'Falta contar (' + falta.length + ')'; $('abaFeito').textContent = 'Contados (' + feito.length + ')';
-    $('abaFalta').classList.toggle('on', aba === 'falta'); $('abaFeito').classList.toggle('on', aba === 'feito');
-    encher($('lista'), aba === 'falta' ? falta : feito, abrir, aba === 'falta' ? 'Tudo contado nesta loja.' : 'Nada contado ainda.', true);
+    var a = separar(), tot = a.falta.length + a.recontar.length + a.feito.length, pct = tot ? Math.round(a.feito.length / tot * 100) : 0;
+    $('pTxt').textContent = a.feito.length + ' de ' + tot + ' produtos contados'; $('pPct').textContent = pct + '%'; $('pBarra').style.width = pct + '%';
+    var x = $('abas'); x.textContent = '';
+    [['falta', 'Falta contar'], ['recontar', 'Recontar'], ['zerados', 'Zerados'], ['feito', 'Contados']].forEach(function (d) {
+      var b = el('button', 'aba' + (aba === d[0] ? ' on' : '') + (d[0] === 'recontar' && a.recontar.length ? ' alerta' : '')); b.id = 'aba_' + d[0];
+      b.appendChild(el('b', '', a[d[0]].length)); b.appendChild(document.createTextNode(d[1])); b.onclick = function () { aba = d[0]; restArmado = 0; desenharLista(); }; x.appendChild(b);
+    });
+    var z = aba === 'zerados' && a.zerados.length, pronto = !a.falta.length && !a.recontar.length;
+    $('avAba').textContent = z ? 'Estão com saldo zero no Bling e sem localização. Não precisa procurar um por um: bipe tudo o que estiver na prateleira e, se um deles aparecer, conte.' + (pronto ? '' : ' Quando terminar “Falta contar” e “Recontar”, aparece aqui o botão para fechar os que sobraram.') : '';
+    $('btnRestantes').style.display = z && pronto ? '' : 'none';
+    $('btnRestantes').textContent = restArmado ? 'Toque de novo: registrar zero em ' + a.zerados.length : 'Não encontrei os restantes (' + a.zerados.length + ')';
+    encher($('lista'), a[aba], abrir, { falta: 'Tudo contado nesta loja.', recontar: 'Nada para recontar.', zerados: 'Nenhum zerado pendente.', feito: 'Nada contado ainda.' }[aba], aba !== 'zerados');
   }
-  $('abaFalta').onclick = function () { aba = 'falta'; desenharLista(); };
-  $('abaFeito').onclick = function () { aba = 'feito'; desenharLista(); };
+  /** Zerado com localização entra no corredor dele; sem localização, vai para a aba Zerados. */
+  function separar() {
+    var a = { falta: [], recontar: [], zerados: [], feito: [] };
+    prods().slice().sort(ordem).forEach(function (p) { a[pendente(p.id) ? 'recontar' : feitoP(p.id) ? 'feito' : p.conta || p.local ? 'falta' : 'zerados'].push(p); });
+    return a;
+  }
+  var restArmado = 0;
+  $('btnRestantes').onclick = function () {
+    if (!restArmado) { restArmado = 1; desenharLista(); setTimeout(function () { restArmado = 0; if (tela === 'contar') desenharLista(); }, 5000); return; }
+    restArmado = 0; var z = separar().zerados;
+    z.forEach(function (p) { evento('contar', { pid: p.id, sku: p.sku, valor: 0, origem: 'nao achado' }); });
+    if (gravar()) avisar(z.length + ' registrados com zero'); mandar(); desenharLista();
+  };
+
+  /* ---------- "Não bateu" ---------- */
+  var avisos = [], naFolha = null;
+  function proximoAviso() {
+    if (tela !== 'contar' || $('folha').classList.contains('on') || $('busca').value) return;
+    while (avisos.length) { var p = porId(avisos.shift()); if (p && sit(p.id) === 'recontar') { bip(320, .18); bip(320, .18, .25); vibrar([120, 80, 120]); return perguntar(p); } }
+  }
+  function perguntar(p) {
+    naFolha = p; var g = grupo(p.id);
+    $('fNome').textContent = p.nome + ' (' + p.sku + ')'; $('fQtd').textContent = 'Você contou ' + num(soma(g)) + (rotEmb(p) ? ' · ' + rotEmb(p) : '') + (p.vend ? ' · ' + vendTxt(p.vend) + ', contam junto' : '');
+    $('folha').classList.add('on');
+  }
+  function fecharFolha() { $('folha').classList.remove('on'); pausa = Date.now() + 1000; }
+  function marcar(acao, txt) { var u = ultimo(naFolha.id); fecharFolha(); evento(acao, { pid: naFolha.id, sku: naFolha.sku, refs: [u.id] }); if (gravar()) avisar(txt); mandar(); desenharLista(); proximoAviso(); }
+  $('fNovo').onclick = function () { fecharFolha(); var p = naFolha, g = grupo(p.id); abrir(p, 'busca', false, { refs: g.map(function (l) { return l.id; }), qtd: soma(g), tudo: true }); };
+  $('fMais').onclick = function () { marcar('parcial', 'Certo. Quando achar o resto, bipe de novo: vai somar.'); };
+  $('fIsso').onclick = function () { marcar('confirma', 'Diferença confirmada'); };
+  $('fDepois').onclick = function () { fecharFolha(); proximoAviso(); };
+
   $('busca').oninput = $('busca').onfocus = desenharLista;
   $('busca').onblur = function () { setTimeout(desenharLista, 200); }; // a câmera volta depois do toque
   $('busca').onkeydown = function (e) {
@@ -364,18 +499,22 @@
   }
   function desenharVinc() {
     encher($('vLista'), candidatos || buscar($('vBusca').value), function (p) {
-      if (!candidatos) { db.vinculos[k(codNovo)] = p.sku; if (!gravar()) return; avisar('Código ligado a ' + p.sku); }
+      if (!candidatos) { evento('codigo', { pid: p.id, sku: p.sku, valor: codNovo }); if (!gravar()) return; mandar(); avisar('Código ligado a ' + p.sku); }
       abrir(p, 'bipe', true);
     }, 'Nenhum produto encontrado.');
   }
   $('vBusca').oninput = desenharVinc;
 
   /* ---------- produto ---------- */
-  function abrir(p, de, troca) { atual = p; editando = null; origem = de === 'bipe' ? 'bipe' : 'busca'; prazo = db.prazos[k(p.sku)] || 30; vendo = false; $('qtd').value = ''; desenharProduto(); ir('produto', troca); }
+  function abrir(p, de, troca, refaz) {
+    if (!refaz && sit(p.id) === 'recontar') { if (tela !== 'contar') history.back(); $('busca').value = ''; $('busca').blur(); perguntar(p); return; }
+    atual = p; editando = refaz || null; origem = de === 'bipe' ? 'bipe' : 'busca'; prazo = prazoDe(p.id); vendo = false; trocar = false; $('qtd').value = ''; desenharProduto(); ir('produto', troca);
+  }
   function desenharProduto() {
-    var p = atual, ls = lancs(p.sku);
+    var p = atual, ls = editando && editando.tudo ? [] : lancs(p.id), u = ultimo(p.id);
     $('pNome').textContent = p.nome; $('pSub').textContent = p.sku + ' · ' + (p.local ? 'Local ' + semLoja(p.local) : 'Sem localização cadastrada');
     if (p.vend) { $('pSub').appendChild(document.createElement('br')); $('pSub').appendChild(el('span', 'vend', vendTxt(p.vend) + '. Conte junto: o app desconta.')); }
+    if (u && !ls.length && !editando) { $('pSub').appendChild(document.createElement('br')); $('pSub').appendChild(document.createTextNode('Contado em ' + diaDe(u.quando) + '. Esta contagem começa do zero.')); }
     var e = $('pEmb'); e.textContent = ''; if (rotEmb(p)) e.appendChild(el('span', 'emb g ' + (p.emb > 1 ? 'caixa' : 'unidade'), rotEmb(p)));
     var j = $('pJa'); j.textContent = ''; j.style.display = ls.length ? '' : 'none';
     if (!ls.length) vendo = false;
@@ -390,18 +529,18 @@
       var d = el('div', 'l'), h = new Date(l.quando);
       d.appendChild(el('span', '', num(l.qtd) + ' · ' + l.quem + ', ' + h.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + h.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })));
       var c = el('button', 'btn sec', 'Corrigir'), a = el('button', 'btn sec', 'Apagar');
-      c.onclick = function () { editando = l; vendo = false; trocar = true; $('qtd').value = num(l.qtd).replace(/\./g, ''); desenharProduto(); };
-      a.onclick = function () { l.cancelado = new Date().toISOString(); if (editando === l) { editando = null; $('qtd').value = ''; } if (gravar()) avisar('Lançamento apagado'); desenharProduto(); };
+      c.onclick = function () { editando = { refs: [l.id], qtd: l.qtd }; vendo = false; trocar = true; $('qtd').value = num(l.qtd).replace(/\./g, ''); desenharProduto(); };
+      a.onclick = function () { evento('cancelar', { pid: p.id, sku: p.sku, refs: [l.id] }); if (gravar()) avisar('Lançamento apagado'); mandar(); desenharProduto(); };
       d.appendChild(c); d.appendChild(a); j.appendChild(d);
     });
-    $('qRot').textContent = editando ? 'Corrigir ' + num(editando.qtd) + ' para:' : p.emb > 1 ? 'Quantas CAIXAS fechadas?' : p.emb === 1 ? 'Quantas UNIDADES soltas?' : p.meia ? 'Quantas bolas? (metade = 0,5)' : 'Quantos tem aqui?';
-    $('btnSalvar').textContent = editando ? 'Salvar correção' : ls.length ? 'Somar' : 'Salvar';
+    $('qRot').textContent = editando && editando.tudo ? 'Conte tudo de novo:' : editando ? 'Corrigir ' + num(editando.qtd) + ' para:' : p.emb > 1 ? 'Quantas CAIXAS fechadas?' : p.emb === 1 ? 'Quantas UNIDADES soltas?' : p.meia ? 'Quantas bolas? (metade = 0,5)' : 'Quantos tem aqui?';
+    $('btnSalvar').textContent = editando && !editando.tudo ? 'Salvar correção' : ls.length ? 'Somar' : 'Salvar';
     $('tVirg').disabled = !p.meia;
     $('qErro').textContent = ''; pintarPrazo();
   }
   function pintarPrazo() { [30, 90].forEach(function (d) { $('p' + d).classList.toggle('sel', prazo === d); $('p' + d).setAttribute('aria-pressed', prazo === d); }); }
   // A escolha do prazo vale na hora, mesmo sem salvar uma contagem nova.
-  [30, 90].forEach(function (d) { $('p' + d).onclick = function () { prazo = d; db.prazos[k(atual.sku)] = d; gravar(); pintarPrazo(); }; });
+  [30, 90].forEach(function (d) { $('p' + d).onclick = function () { if (prazo === d) return; prazo = d; evento('prazo', { pid: atual.id, sku: atual.sku, valor: d }); gravar(); mandar(); pintarPrazo(); }; });
 
   function lerQtd() {
     var t = $('qtd').value.trim().replace(',', '.');
@@ -414,13 +553,12 @@
     return n;
   }
   function salvar(n) {
-    var antes = JSON.stringify(db), agora = new Date().toISOString();
-    if (editando) editando.cancelado = agora;
-    db.lanc.push({ id: db.aparelho + '-' + Date.now().toString(36), loja: db.loja, sku: atual.sku, qtd: n, quem: db.quem, quando: agora, aparelho: db.aparelho, tipo: 'Completa', origem: origem, corrige: editando ? editando.id : '' });
-    if (!gravar()) { db = JSON.parse(antes); editando = null; desenharProduto(); return; }
-    var tot = soma(lancs(atual.sku));
-    avisar('Salvo: ' + atual.sku + ' = ' + num(tot) + (atual.vend && tot >= atual.vend ? ' (' + num(tot - atual.vend) + ' livres + ' + num(atual.vend) + ' vendidos)' : '')); vibrar(60);
-    pausa = Date.now() + 1500; history.back();
+    var antes = JSON.stringify(db), p = atual;
+    evento('contar', { pid: p.id, sku: p.sku, valor: n, origem: origem, refs: editando ? editando.refs : [] });
+    if (!gravar()) { db = JSON.parse(antes); memo = null; editando = null; desenharProduto(); return; }
+    var tot = soma(grupo(p.id));
+    avisar('Salvo: ' + p.sku + ' = ' + num(tot) + (p.vend && tot >= p.vend ? ' (' + num(tot - p.vend) + ' livres + ' + num(p.vend) + ' vendidos)' : '')); vibrar(60);
+    pausa = Date.now() + 1500; history.back(); mandar();
   }
   $('btnSalvar').onclick = function () { var n = lerQtd(); if (typeof n === 'string') { $('qErro').textContent = n; return; } salvar(n); };
   function tecla(t) {
@@ -468,8 +606,8 @@
   function fecharCamera() { if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; } if (wake) { try { wake.release(); } catch (e) {} wake = null; } }
   async function ciclo(s) {
     if (stream !== s) return;
-    if (tela === 'contar' && Date.now() > pausa) {
-      try { var a = await det.detect($('video')); if (a.length && tela === 'contar' && stream === s) { pausa = Date.now() + 1500; lido(a[0].rawValue); } } catch (e) {}
+    if (tela === 'contar' && Date.now() > pausa && !$('folha').classList.contains('on')) {
+      try { var a = await det.detect($('video')); if (a.length && tela === 'contar' && stream === s && !$('folha').classList.contains('on')) { pausa = Date.now() + 1500; lido(a[0].rawValue); } } catch (e) {}
     }
     setTimeout(function () { ciclo(s); }, 120);
   }
