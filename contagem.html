@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f1115">
+<meta name="robots" content="noindex">
+<title>Contagem de estoque</title>
+<!-- VERSÃO DE TESTE: produtos de exemplo, tudo salvo só neste aparelho. Não fala com Bling nem com planilha. -->
+<style>
+  :root {
+    --bg: #0f1115; --card: #1a1d24; --borda: #2a2f3a; --txt: #eef1f6; --sub: #a6afbe;
+    --ok: #1f9d55; --erro: #d93636; --pend: #c98a00; --acento: #3b82f6; --loja: #3b82f6;
+  }
+  body.turpial { --loja: #17709F; } body.emporio { --loja: #B3372A; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--txt); font: 16px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, input { font-family: inherit; }
+  button { cursor: pointer; touch-action: manipulation; }
+  :focus-visible { outline: 3px solid #8ab8ff; outline-offset: 2px; }
+  .tela { display: none; max-width: 560px; margin: 0 auto; padding: 0 12px 32px; }
+  .tela.ativa { display: block; }
+  h1 { font-size: 22px; margin: 16px 0 4px; }
+  h2 { font-size: 15px; color: var(--sub); margin: 20px 0 8px; font-weight: 600; }
+  .teste { background: #3a2c00; color: #ffd66b; font-size: 14px; font-weight: 600; text-align: center; padding: 6px 12px; }
+  .grade { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .op { min-height: 60px; padding: 12px; border-radius: 12px; border: 2px solid var(--borda); background: var(--card); color: var(--txt); font-size: 17px; font-weight: 700; }
+  .op small { display: block; font-size: 13px; font-weight: 400; color: var(--sub); }
+  .op.sel { border-color: #6ea8ff; background: #1c2a44; }
+  #gLoja .op[data-l=turpial].sel { background: #17709F; border-color: #fff; } #gLoja .op[data-l=emporio].sel { background: #B3372A; border-color: #fff; }
+  #gLoja .op.sel small { color: #fff; }
+  .btn { width: 100%; min-height: 56px; padding: 14px; border: 0; border-radius: 12px; font-size: 18px; font-weight: 700; background: #2563eb; color: #fff; margin-top: 16px; }
+  .btn:disabled { opacity: .4; }
+  .btn.sec { min-height: 48px; background: var(--card); border: 1px solid var(--borda); font-size: 15px; padding: 10px 12px; margin: 0; }
+  input { width: 100%; min-height: 52px; padding: 12px 14px; font-size: 18px; border-radius: 10px; border: 1px solid #4a5263; background: var(--card); color: var(--txt); }
+  .aviso { color: var(--sub); font-size: 14px; margin: 8px 0 0; }
+  .topo { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin: 0 -12px; background: var(--loja); color: #fff; }
+  .topo .info { flex: 1; min-width: 0; }
+  .topo b { display: block; font-size: 22px; font-weight: 900; line-height: 1.15; }
+  .topo span { font-size: 14px; }
+  .topo .btn.sec { width: auto; background: rgba(0,0,0,.28); border-color: rgba(255,255,255,.5); color: #fff; }
+  .camera { position: relative; margin: 10px 0; border-radius: 14px; overflow: hidden; background: #000; aspect-ratio: 16/10; }
+  .camera video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .mira { position: absolute; inset: 24% 10%; border: 3px solid rgba(255,255,255,.75); border-radius: 12px; }
+  .camera .msg { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px; text-align: center; background: rgba(0,0,0,.65); font-size: 14px; }
+  #btnLuz { position: absolute; top: 8px; right: 8px; width: auto; display: none; }
+  .barra { height: 8px; border-radius: 4px; background: var(--card); overflow: hidden; margin: 4px 0 12px; }
+  .barra div { height: 100%; background: var(--ok); }
+  .prog { display: flex; justify-content: space-between; margin-top: 14px; font-size: 15px; }
+  .abas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 10px; }
+  .aba { min-height: 48px; border-radius: 10px; border: 1px solid var(--borda); background: var(--bg); color: var(--sub); font-size: 15px; font-weight: 700; }
+  .aba.on { background: var(--card); color: var(--txt); border-color: #6ea8ff; }
+  .lista { list-style: none; margin: 0; padding: 0; }
+  .item { display: flex; width: 100%; gap: 10px; align-items: center; text-align: left; padding: 10px 12px; margin-bottom: 8px; border-radius: 12px; border: 1px solid var(--borda); background: var(--card); color: var(--txt); font-size: 15px; }
+  .item .m { flex: 1; min-width: 0; }
+  .item .m span { display: block; } .item .sub { color: var(--sub); font-size: 13px; margin-top: 2px; }
+  .item .q { font-size: 20px; font-weight: 800; }
+  .rua { font-weight: 800; font-size: 14px; background: var(--bg); padding: 6px 8px; border-radius: 8px; white-space: nowrap; }
+  .emb { display: inline-block !important; font-size: 13px; font-weight: 900; border-radius: 6px; padding: 2px 8px; margin-top: 4px; }
+  .emb.caixa { background: #ffd66b; color: #251b00; } .emb.unidade { background: #cfe3ff; color: #0b2347; }
+  .emb.g { display: block !important; font-size: 22px; padding: 10px; text-align: center; margin: 12px 0; border-radius: 10px; }
+  .vazio { color: var(--sub); padding: 16px 4px; }
+  .pnome { font-size: 20px; font-weight: 700; margin: 14px 0 4px; }
+  #qtd { font-size: 40px; font-weight: 800; text-align: center; min-height: 76px; }
+  .erroCampo { color: #ff9a9a; font-weight: 600; min-height: 22px; margin: 6px 0 0; }
+  .ja { background: #123b25; color: #c9f5da; border-radius: 12px; padding: 12px; margin-top: 12px; }
+  .ja .l { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 15px; }
+  .ja .l span { flex: 1; } .ja .btn.sec { width: auto; min-height: 44px; }
+  .desconhecido { background: #3a2c00; color: #ffe19a; padding: 12px; border-radius: 12px; margin: 12px 0; }
+  .desconhecido b { font-family: ui-monospace, monospace; word-break: break-all; }
+  #toast { position: fixed; left: 12px; right: 12px; bottom: 16px; z-index: 9; max-width: 536px; margin: 0 auto; background: var(--ok); color: #fff; font-weight: 700; padding: 14px 16px; border-radius: 12px; display: none; }
+  #toast.ruim { background: var(--erro); }
+  .codigos { background: #fff; color: #111; border-radius: 12px; padding: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 28px 20px; }
+  .codigos div { text-align: center; font-size: 14px; } .codigos svg { width: 210px; height: 90px; display: block; margin: 0 auto 4px; }
+  body.cods .tela.ativa { max-width: 900px; }
+</style>
+</head>
+<body>
+<div class="teste">TESTE: produtos de exemplo, salvos só neste aparelho</div>
+
+<section id="inicio" class="tela">
+  <h1>Contagem de estoque</h1>
+  <h2>Qual loja você vai contar?</h2>
+  <div class="grade" id="gLoja"></div>
+  <h2><label for="quem">Quem está contando?</label></h2>
+  <input id="quem" autocomplete="off" maxlength="30" placeholder="Nome">
+  <button class="btn" id="btnComecar">Começar</button>
+  <p class="aviso" id="avInicio"></p>
+  <h2>Para testar</h2>
+  <button class="btn sec" id="btnCods">Ver códigos de barras de exemplo</button>
+  <p class="aviso">Abra esta página no computador e bipe os códigos da tela com o celular.</p>
+  <button class="btn sec" id="btnLimpar" style="margin-top:14px">Apagar tudo e recomeçar o teste</button>
+</section>
+
+<section id="contar" class="tela">
+  <div class="topo"><div class="info"><b class="tLoja"></b><span class="tQuem"></span></div><button class="btn sec" id="btnTrocar">Trocar</button></div>
+  <div class="camera"><video id="video" playsinline muted></video><div class="mira"></div>
+    <button class="btn sec" id="btnLuz">Luz</button><div class="msg" id="camMsg"></div></div>
+  <input id="busca" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="SKU, título ou código" aria-label="Buscar por SKU, título ou código de barras">
+  <div id="painel">
+    <div class="prog"><b id="pTxt"></b><span id="pPct"></span></div>
+    <div class="barra"><div id="pBarra"></div></div>
+    <div class="abas"><button class="aba" id="abaFalta"></button><button class="aba" id="abaFeito"></button></div>
+  </div>
+  <ul class="lista" id="lista" style="margin-top:10px"></ul>
+</section>
+
+<section id="produto" class="tela">
+  <div class="topo"><div class="info"><b class="tLoja"></b><span class="tQuem"></span></div><button class="btn sec voltar">Voltar</button></div>
+  <div class="pnome" id="pNome"></div>
+  <div class="aviso" id="pSub" style="margin:0"></div>
+  <div id="pEmb"></div>
+  <div class="ja" id="pJa"></div>
+  <h2><label for="qtd" id="qRot"></label></h2>
+  <input id="qtd" inputmode="decimal" autocomplete="off">
+  <p class="erroCampo" id="qErro" role="alert"></p>
+  <h2 id="rPrazo">Conferir a cada:</h2>
+  <div class="grade" role="group" aria-labelledby="rPrazo"><button class="op" id="p30">30 dias</button><button class="op" id="p90">90 dias<small>fora de linha ou parado</small></button></div>
+  <button class="btn" id="btnSalvar">Salvar</button>
+  <button class="btn sec" id="btnZero" style="margin-top:10px">Contei e não tem nenhum</button>
+</section>
+
+<section id="vincular" class="tela">
+  <div class="topo"><div class="info"><b class="tLoja"></b><span class="tQuem"></span></div><button class="btn sec voltar">Voltar</button></div>
+  <div class="desconhecido">Código não reconhecido: <b id="vCod"></b><br>Escolha o produto. Da próxima vez, ele abre direto.</div>
+  <input id="vBusca" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="SKU ou título" aria-label="Buscar o produto deste código">
+  <ul class="lista" id="vLista" style="margin-top:10px"></ul>
+</section>
+
+<section id="codigos" class="tela">
+  <h1>Códigos de exemplo</h1>
+  <p class="aviso">Valem para as duas lojas. O último não está cadastrado, para testar o código não reconhecido.</p>
+  <button class="btn sec voltar" style="margin:12px 0">Voltar</button>
+  <div class="codigos" id="cods"></div>
+</section>
+
+<div id="toast" role="status"></div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var LOJAS = { turpial: 'Turpial', emporio: 'Empório' };
+
+  /* ---------- produtos de exemplo (códigos e locais inventados) ---------- */
+  // [sku, título, local, base do código (12 dígitos), embalagem, aceita meia]
+  var EX = [
+    ['AF800C24', 'Espuma Floral AF800 23x7x5cm Acqua Flor', 'A-01-1', '200000000001', 24],
+    ['AF800C1', 'Espuma Floral AF800 23x7x5cm Acqua Flor', 'A-01-2', '200000000002', 1],
+    ['AF1000C12', 'Espuma Floral AF1000 23x10x7cm Acqua Flor', 'A-02-1', '200000000003', 12],
+    ['AF1000C1', 'Espuma Floral AF1000 23x10x7cm Acqua Flor', 'A-02-2', '200000000004', 1],
+    ['AFBOLA15C1', 'Espuma Floral Bola 15cm Acqua Flor', 'A-03-1', '200000000005', 0, true],
+    ['TR-TP', 'Tesoura de Poda Bypass Tramontina', 'B-01-1', '200000000006', 0],
+    ['TR-J3', 'Conjunto de Jardim Metal 3 Peças Tramontina', 'B-01-3', '200000000007', 0],
+    ['TR-SC', 'Sacho Coração com Cabo 60cm Tramontina', 'B-02-1', '200000000008', 0],
+    ['TR-PV-1.0L', 'Pulverizador Plástico Manual 1 Litro Tramontina', 'B-10-1', '200000000009', 0],
+    ['DV-LB', 'Luva Tricotada Pigmentada Branca', 'C-01-2', '200000000010', 0],
+    ['RP-SBBC', 'Saboneteira Roperplast Branco Carrara', 'C-04-1', '', 0],
+    ['MS-R5-PT', 'Regador Plástico 5 Litros Metasul Preto', '', '', 0]
+  ];
+  function ean(b) { var s = 0; for (var i = 0; i < 12; i++) s += +b[i] * (i % 2 ? 3 : 1); return b + (10 - s % 10) % 10; }
+  var PRODS = { turpial: [], emporio: [] };
+  EX.forEach(function (e, i) {
+    var p = { sku: e[0], nome: e[1], local: e[2], cod: e[3] ? ean(e[3]) : '', emb: e[4], meia: !!e[5] };
+    PRODS.turpial.push(p);
+    if (i !== 4 && i !== 10) PRODS.emporio.push(Object.assign({}, p, { local: p.local ? 'E' + p.local : '' }));
+  });
+
+  /* ---------- dados neste aparelho ---------- */
+  var CH = 'contagem_teste_v1';
+  function vazio() { return { aparelho: 'cel-' + Math.random().toString(36).slice(2, 8), quem: '', loja: '', lanc: [], vinculos: {}, prazos: {} }; }
+  var db;
+  try { db = Object.assign(vazio(), JSON.parse(localStorage.getItem(CH) || '{}')); } catch (e) { db = vazio(); }
+  function gravar() {
+    try { localStorage.setItem(CH, JSON.stringify(db)); return true; }
+    catch (e) { avisar('NÃO SALVOU: o celular está sem espaço ou em aba anônima.', true); return false; }
+  }
+
+  /* ---------- apoio ---------- */
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function limpo(t) { return String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  function num(n) { return n.toLocaleString('pt-BR', { maximumFractionDigits: 1 }); }
+  function soma(a) { return a.reduce(function (s, l) { return s + l.qtd; }, 0); }
+  function k(sku) { return db.loja + '|' + sku; }
+  function lancs(sku) { return db.lanc.filter(function (l) { return l.loja === db.loja && l.sku === sku && !l.cancelado; }); }
+  function prods() { return PRODS[db.loja] || []; }
+  function porSku(s) { return prods().filter(function (p) { return p.sku.toLowerCase() === String(s).toLowerCase(); })[0]; }
+  function porCodigo(c) {
+    c = String(c).trim();
+    return porSku(db.vinculos[k(c)] || '') || prods().filter(function (p) { return p.cod && (p.cod === c || '0' + c === p.cod); })[0] || porSku(c);
+  }
+  function ordem(a, b) {
+    if (!a.local !== !b.local) return a.local ? -1 : 1; // sem localização vai para o fim
+    return a.local.localeCompare(b.local, 'pt-BR', { numeric: true }) || a.sku.localeCompare(b.sku);
+  }
+  function buscar(t) {
+    var ps = limpo(t).split(/\s+/).filter(Boolean);
+    return prods().filter(function (p) { var x = limpo(p.sku + ' ' + p.nome); return ps.every(function (w) { return x.indexOf(w) >= 0; }); }).sort(ordem);
+  }
+  function rotEmb(p) { return p.emb > 1 ? 'CAIXA COM ' + p.emb : p.emb === 1 ? 'UNIDADE' : ''; }
+  var tToast;
+  function avisar(t, ruim) { var e = $('toast'); e.textContent = t; e.className = ruim ? 'ruim' : ''; e.style.display = 'block'; clearTimeout(tToast); tToast = setTimeout(function () { e.style.display = 'none'; }, ruim ? 6000 : 2600); }
+
+  /* ---------- som ---------- */
+  var audio;
+  function liberarAudio() { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {} }
+  function bip(f, d, at) { if (!audio) return; var t = audio.currentTime + (at || 0), o = audio.createOscillator(), g = audio.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(.7, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + d + .02); }
+  function vibrar(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+
+  /* ---------- telas (o botão voltar do Android funciona) ---------- */
+  var tela = 'inicio';
+  function mostrar(t) {
+    if (t === 'contar' && !(db.loja && db.quem)) t = 'inicio';
+    if ((t === 'produto' && !atual) || (t === 'vincular' && !codNovo)) t = 'contar';
+    tela = t;
+    document.querySelectorAll('.tela').forEach(function (s) { s.classList.toggle('ativa', s.id === t); });
+    document.body.className = (t === 'inicio' || t === 'codigos' ? '' : db.loja) + (t === 'codigos' ? ' cods' : '');
+    document.querySelectorAll('.tLoja').forEach(function (e) { e.textContent = LOJAS[db.loja] || ''; });
+    document.querySelectorAll('.tQuem').forEach(function (e) { e.textContent = 'Contando: ' + db.quem; });
+    if (t === 'inicio') desenharInicio();
+    if (t === 'contar') { $('busca').value = ''; desenharLista(); abrirCamera(); }
+    if (t === 'inicio' || t === 'codigos') fecharCamera();
+    window.scrollTo(0, 0);
+  }
+  function ir(t, troca) { history[troca ? 'replaceState' : 'pushState']({ t: t }, ''); mostrar(t); }
+  window.addEventListener('popstate', function (e) { mostrar((e.state && e.state.t) || 'inicio'); });
+  document.querySelectorAll('.voltar').forEach(function (b) { b.onclick = function () { history.back(); }; });
+
+  /* ---------- início ---------- */
+  function desenharInicio() {
+    var g = $('gLoja'); g.textContent = '';
+    Object.keys(LOJAS).forEach(function (l) {
+      var feitos = {}; db.lanc.forEach(function (x) { if (x.loja === l && !x.cancelado) feitos[x.sku] = 1; });
+      var b = el('button', 'op' + (db.loja === l ? ' sel' : ''), LOJAS[l]); b.dataset.l = l; b.setAttribute('aria-pressed', db.loja === l);
+      b.appendChild(el('small', '', Object.keys(feitos).length + ' de ' + PRODS[l].length + ' contados'));
+      b.onclick = function () { db.loja = l; db.quem = $('quem').value.trim(); $('avInicio').textContent = ''; gravar(); desenharInicio(); };
+      g.appendChild(b);
+    });
+    $('quem').value = db.quem;
+  }
+  $('btnComecar').onclick = function () {
+    liberarAudio();
+    db.quem = $('quem').value.trim();
+    if (!db.loja || !db.quem) { $('avInicio').textContent = !db.loja ? 'Escolha a loja.' : 'Digite quem está contando.'; return; }
+    aba = 'falta';
+    if (gravar()) ir('contar');
+  };
+  $('btnTrocar').onclick = function () { history.back(); };
+  var armado;
+  $('btnLimpar').onclick = function () {
+    var b = this, normal = 'Apagar tudo e recomeçar o teste';
+    if (!armado) { b.textContent = 'Toque de novo para apagar as contagens de teste'; armado = setTimeout(function () { armado = null; b.textContent = normal; }, 4000); return; }
+    clearTimeout(armado); armado = null; b.textContent = normal; db = vazio(); if (gravar()) avisar('Teste apagado'); desenharInicio();
+  };
+
+  /* ---------- lista ---------- */
+  var aba = 'falta';
+  function linha(p, aoTocar) {
+    var li = el('li'), b = el('button', 'item'), m = el('span', 'm'), ls = lancs(p.sku);
+    b.appendChild(el('span', 'rua', p.local || 'Sem local'));
+    m.appendChild(el('span', '', p.nome));
+    if (rotEmb(p)) m.appendChild(el('span', 'emb ' + (p.emb > 1 ? 'caixa' : 'unidade'), rotEmb(p)));
+    m.appendChild(el('span', 'sub', p.sku + (ls.length && db.prazos[k(p.sku)] === 90 ? ' · a cada 90 dias' : '')));
+    b.appendChild(m);
+    if (ls.length) b.appendChild(el('span', 'q', num(soma(ls))));
+    b.onclick = function () { aoTocar(p); }; li.appendChild(b); return li;
+  }
+  function encher(ul, itens, aoTocar, msg) { ul.textContent = ''; itens.forEach(function (p) { ul.appendChild(linha(p, aoTocar)); }); if (!itens.length) ul.appendChild(el('li', 'vazio', msg)); }
+  function desenharLista() {
+    var t = $('busca').value.trim();
+    $('painel').style.display = t ? 'none' : '';
+    if (t) { encher($('lista'), buscar(t), abrir, 'Nenhum produto da ' + LOJAS[db.loja] + ' com “' + t + '”.'); return; }
+    var falta = [], feito = [];
+    prods().slice().sort(ordem).forEach(function (p) { (lancs(p.sku).length ? feito : falta).push(p); });
+    var tot = prods().length, pct = Math.round(feito.length / tot * 100);
+    $('pTxt').textContent = feito.length + ' de ' + tot + ' produtos contados'; $('pPct').textContent = pct + '%'; $('pBarra').style.width = pct + '%';
+    $('abaFalta').textContent = 'Falta contar (' + falta.length + ')'; $('abaFeito').textContent = 'Contados (' + feito.length + ')';
+    $('abaFalta').classList.toggle('on', aba === 'falta'); $('abaFeito').classList.toggle('on', aba === 'feito');
+    encher($('lista'), aba === 'falta' ? falta : feito, abrir, aba === 'falta' ? 'Tudo contado nesta loja.' : 'Nada contado ainda.');
+  }
+  $('abaFalta').onclick = function () { aba = 'falta'; desenharLista(); };
+  $('abaFeito').onclick = function () { aba = 'feito'; desenharLista(); };
+  $('busca').oninput = desenharLista;
+  $('busca').onkeydown = function (e) {
+    if (e.key !== 'Enter') return; e.preventDefault();
+    var t = this.value.trim(); if (!t) return;
+    var p = porCodigo(t), r = buscar(t);
+    if (p) abrir(p); else if (r.length === 1) abrir(r[0]); else if (!r.length && /^\d{8,}$/.test(t)) desconhecido(t);
+  };
+
+  /* ---------- código lido ---------- */
+  var codNovo = '', atual = null, editando = null, prazo = 30, origem = 'busca';
+  function lido(c) { var p = porCodigo(c); if (p) { bip(1760, .12); vibrar(60); abrir(p, 'bipe'); } else desconhecido(c); }
+  function desconhecido(c) { bip(180, .2); bip(180, .2, .25); vibrar([200, 100, 200]); codNovo = c; $('vCod').textContent = c; $('vBusca').value = ''; desenharVinc(); ir('vincular'); }
+  function desenharVinc() {
+    encher($('vLista'), buscar($('vBusca').value), function (p) {
+      db.vinculos[k(codNovo)] = p.sku; if (!gravar()) return;
+      avisar('Código ligado a ' + p.sku); abrir(p, 'bipe', true);
+    }, 'Nenhum produto encontrado.');
+  }
+  $('vBusca').oninput = desenharVinc;
+
+  /* ---------- produto ---------- */
+  function abrir(p, de, troca) { atual = p; editando = null; origem = de === 'bipe' ? 'bipe' : 'busca'; prazo = db.prazos[k(p.sku)] || 30; $('qtd').value = ''; desenharProduto(); ir('produto', troca); if (matchMedia('(pointer: fine)').matches) $('qtd').focus(); }
+  function desenharProduto() {
+    var p = atual, ls = lancs(p.sku);
+    $('pNome').textContent = p.nome; $('pSub').textContent = p.sku + ' · ' + (p.local ? 'Local ' + p.local : 'Sem localização cadastrada');
+    var e = $('pEmb'); e.textContent = ''; if (rotEmb(p)) e.appendChild(el('span', 'emb g ' + (p.emb > 1 ? 'caixa' : 'unidade'), rotEmb(p)));
+    var j = $('pJa'); j.textContent = ''; j.style.display = ls.length ? '' : 'none';
+    if (ls.length) j.appendChild(el('b', '', 'Já contado: ' + num(soma(ls)) + (editando ? '' : '. O que você digitar agora soma.')));
+    ls.forEach(function (l) {
+      var d = el('div', 'l'), h = new Date(l.quando);
+      d.appendChild(el('span', '', num(l.qtd) + ' · ' + l.quem + ', ' + h.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + h.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })));
+      var c = el('button', 'btn sec', 'Corrigir'), a = el('button', 'btn sec', 'Apagar');
+      c.onclick = function () { editando = l; $('qtd').value = num(l.qtd).replace(/\./g, ''); desenharProduto(); $('qtd').focus(); };
+      a.onclick = function () { l.cancelado = new Date().toISOString(); if (editando === l) { editando = null; $('qtd').value = ''; } if (gravar()) avisar('Lançamento apagado'); desenharProduto(); };
+      d.appendChild(c); d.appendChild(a); j.appendChild(d);
+    });
+    $('qRot').textContent = editando ? 'Corrigir ' + num(editando.qtd) + ' para:' : p.emb > 1 ? 'Quantas CAIXAS fechadas?' : p.emb === 1 ? 'Quantas UNIDADES soltas?' : p.meia ? 'Quantas bolas inteiras? (metade = 0,5)' : 'Quantos tem aqui?';
+    $('btnSalvar').textContent = editando ? 'Salvar correção' : ls.length ? 'Somar' : 'Salvar';
+    $('btnZero').style.display = ls.length ? 'none' : '';
+    $('qErro').textContent = ''; pintarPrazo();
+  }
+  function pintarPrazo() { [30, 90].forEach(function (d) { $('p' + d).classList.toggle('sel', prazo === d); $('p' + d).setAttribute('aria-pressed', prazo === d); }); }
+  // A escolha do prazo vale na hora, mesmo sem salvar uma contagem nova.
+  [30, 90].forEach(function (d) { $('p' + d).onclick = function () { prazo = d; db.prazos[k(atual.sku)] = d; gravar(); pintarPrazo(); }; });
+
+  function lerQtd() {
+    var t = $('qtd').value.trim().replace(',', '.');
+    if (!t) return 'Digite a quantidade.';
+    if (!/^\d+(\.\d+)?$/.test(t)) return 'Digite só números.';
+    var n = +t;
+    if (n > 99999) return 'Número grande demais. Será que o código de barras entrou aqui?';
+    if (n % 1 && !atual.meia) return 'Este produto só aceita número inteiro.';
+    if (n * 2 % 1) return 'Use só inteiro ou meia (0,5).';
+    return n;
+  }
+  function salvar(n) {
+    var antes = JSON.stringify(db), agora = new Date().toISOString();
+    if (editando) editando.cancelado = agora;
+    db.lanc.push({ id: db.aparelho + '-' + Date.now().toString(36), loja: db.loja, sku: atual.sku, qtd: n, quem: db.quem, quando: agora, aparelho: db.aparelho, tipo: 'Completa', origem: origem, corrige: editando ? editando.id : '' });
+    if (!gravar()) { db = JSON.parse(antes); editando = null; desenharProduto(); return; }
+    var tot = soma(lancs(atual.sku));
+    avisar('Salvo: ' + atual.sku + ' = ' + num(tot)); vibrar(60);
+    pausa = Date.now() + 1500; history.back();
+  }
+  $('btnSalvar').onclick = function () { var n = lerQtd(); if (typeof n === 'string') { $('qErro').textContent = n; $('qtd').focus(); return; } salvar(n); };
+  $('btnZero').onclick = function () { salvar(0); };
+  $('qtd').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); $('btnSalvar').click(); } };
+  $('qtd').oninput = function () { $('qErro').textContent = ''; };
+
+  /* ---------- câmera ---------- */
+  var det, stream, abrindo, pausa = 0, wake, luz = false;
+  async function abrirCamera() {
+    if (stream || abrindo) return;
+    abrindo = true;
+    var m = $('camMsg'); m.textContent = 'Abrindo câmera…';
+    try {
+      if (!('BarcodeDetector' in window)) { m.textContent = 'Este navegador não lê códigos. Use a busca abaixo.'; return; }
+      if (!det) {
+        var sup = await BarcodeDetector.getSupportedFormats();
+        det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'qr_code'].filter(function (f) { return sup.indexOf(f) >= 0; }) });
+      }
+      var s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      if (tela === 'inicio' || tela === 'codigos' || document.hidden) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+      stream = s; $('video').srcObject = s; await $('video').play();
+      m.textContent = 'Aponte para o código de barras';
+      var tr = s.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {};
+      $('btnLuz').style.display = cap.torch ? 'block' : 'none'; luz = false;
+      try { wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+      ciclo(s);
+    } catch (e) { m.textContent = e && e.name === 'NotAllowedError' ? 'Câmera bloqueada. Libere no cadeado do endereço, ou use a busca.' : 'Câmera indisponível. Use a busca abaixo.'; }
+    finally { abrindo = false; }
+  }
+  function fecharCamera() { if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; } if (wake) { try { wake.release(); } catch (e) {} wake = null; } }
+  async function ciclo(s) {
+    if (stream !== s) return;
+    if (tela === 'contar' && Date.now() > pausa) {
+      try { var a = await det.detect($('video')); if (a.length && tela === 'contar' && stream === s) { pausa = Date.now() + 1500; lido(a[0].rawValue); } } catch (e) {}
+    }
+    setTimeout(function () { ciclo(s); }, 120);
+  }
+  $('btnLuz').onclick = function () { luz = !luz; stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: luz }] }).catch(function () {}); };
+  document.addEventListener('visibilitychange', function () { if (document.hidden) fecharCamera(); else if (tela === 'contar') abrirCamera(); });
+
+  /* ---------- códigos de exemplo na tela ---------- */
+  function svgEan(c) {
+    var L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'];
+    var P = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
+    function inv(s) { return s.replace(/./g, function (b) { return b === '1' ? '0' : '1'; }); }
+    var b = '101', i;
+    for (i = 1; i < 7; i++) b += P[+c[0]][i - 1] === 'L' ? L[+c[i]] : inv(L[+c[i]]).split('').reverse().join('');
+    b += '01010'; for (i = 7; i < 13; i++) b += inv(L[+c[i]]); b += '101';
+    var r = ''; for (i = 0; i < b.length; i++) if (b[i] === '1') r += '<rect x="' + (i + 7) + '" width="1.02" height="40"/>';
+    return '<svg viewBox="0 0 109 40" preserveAspectRatio="none" shape-rendering="crispEdges">' + r + '</svg>';
+  }
+  $('btnCods').onclick = function () {
+    var g = $('cods'); g.textContent = '';
+    PRODS.turpial.filter(function (p) { return p.cod; }).concat([{ sku: 'Não cadastrado', cod: ean('200000000099') }]).forEach(function (p) {
+      var d = el('div'); d.innerHTML = svgEan(p.cod); d.appendChild(el('b', '', p.sku + (rotEmb(p) ? ' (' + rotEmb(p).toLowerCase() + ')' : ''))); d.appendChild(el('div', '', p.cod)); g.appendChild(d);
+    });
+    ir('codigos');
+  };
+
+  history.replaceState({ t: 'inicio' }, '');
+  mostrar('inicio');
+})();
+</script>
+</body>
+</html>
