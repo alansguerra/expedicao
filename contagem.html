@@ -276,8 +276,10 @@
   function sit(pid) { return visao(db.loja).sit[pid] || ''; }
   function ultimo(pid) { var g = grupo(pid); return g[g.length - 1]; }
   function prazoDe(pid) { return visao(db.loja).prazos[pid] === 90 ? 90 : 30; }
+  /** Deu diferença na outra loja: conferir aqui também. Some assim que o produto é contado de novo. */
+  function pedidoDe(pid) { var x = ((db.srv || {})[db.loja] || {}).pedidos; return x && x[pid] && sit(pid) !== 'enviando' && !pendente(pid) ? x[pid] : ''; }
   function pendente(pid) { return /recontar|parcial/.test(sit(pid)); }
-  function feitoP(pid) { var u = ultimo(pid); return !!u && !pendente(pid) && Date.now() - new Date(u.quando) < prazoDe(pid) * 864e5; }
+  function feitoP(pid) { var u = ultimo(pid); return !!u && !pedidoDe(pid) && !pendente(pid) && Date.now() - new Date(u.quando) < prazoDe(pid) * 864e5; }
   /** O que a próxima contagem vai somar: só se foi hoje ou se ficou "tem mais em outro lugar". Senão começa do zero. */
   function lancs(pid) { var u = ultimo(pid); return u && (u.parcial || diaDe(u.quando) === diaDe(Date.now())) ? grupo(pid) : []; }
 
@@ -313,7 +315,7 @@
     v = porSku(c); return v ? [v] : [];
   }
   function semLoja(l) { return l.replace(/\./g, '').replace(/^(MZ|EM)-/, ''); }
-  function corredor(l) {
+  function corredorDe(l) {
     if (!l) return 'Sem localização';
     var s = semLoja(l).split('-');
     if (/^E\d/.test(s[0])) return s[0];
@@ -321,7 +323,7 @@
   }
   function ordem(a, b) {
     if (!a.local !== !b.local) return a.local ? -1 : 1; // sem localização vai para o fim
-    return corredor(a.local).localeCompare(corredor(b.local), 'pt-BR', { numeric: true }) || semLoja(a.local).localeCompare(semLoja(b.local), 'pt-BR', { numeric: true }) || a.sku.localeCompare(b.sku);
+    return corredorDe(a.local).localeCompare(corredorDe(b.local), 'pt-BR', { numeric: true }) || semLoja(a.local).localeCompare(semLoja(b.local), 'pt-BR', { numeric: true }) || a.sku.localeCompare(b.sku);
   }
   function buscar(t) {
     var ps = limpo(t).split(/\s+/).filter(Boolean);
@@ -419,14 +421,15 @@
     if (p.vend) m.appendChild(el('span', 'sub vend', vendTxt(p.vend)));
     var mt = { recontar: 'Não bateu: recontar', parcial: 'Falta somar o que está em outro lugar', enviando: 'Aguardando envio' }[st];
     if (mt) m.appendChild(el('span', 'sub marca ' + st, mt));
+    if (pedidoDe(p.id)) m.appendChild(el('span', 'sub marca parcial', 'Conferir: deu diferença ' + (pedidoDe(p.id) === 'Empório' ? 'no Empório' : 'na Turpial')));
     b.appendChild(m);
     if (ls.length) b.appendChild(el('span', 'q', num(soma(ls))));
     b.onclick = function () { aoTocar(p); }; li.appendChild(b); return li;
   }
   function encher(ul, itens, aoTocar, msg, grupos) {
-    ul.textContent = ''; var ult = null, qt = {};
-    if (grupos) itens.forEach(function (p) { var c = corredor(p.local); qt[c] = (qt[c] || 0) + 1; });
-    itens.forEach(function (p) { var c = corredor(p.local); if (grupos && c !== ult) { ult = c; var h = el('li', 'grupo', c); h.appendChild(el('span', '', qt[c] + (qt[c] > 1 ? ' produtos' : ' produto'))); ul.appendChild(h); } ul.appendChild(linha(p, aoTocar)); }); if (!itens.length) ul.appendChild(el('li', 'vazio', msg)); }
+    ul.textContent = ''; var ult = null, qt = {}, corredor = function (p) { return pedidoDe(p.id) ? 'Conferir primeiro' : corredorDe(p.local); };
+    if (grupos) itens.forEach(function (p) { var c = corredor(p); qt[c] = (qt[c] || 0) + 1; });
+    itens.forEach(function (p) { var c = corredor(p); if (grupos && c !== ult) { ult = c; var h = el('li', 'grupo', c); h.appendChild(el('span', '', qt[c] + (qt[c] > 1 ? ' produtos' : ' produto'))); ul.appendChild(h); } ul.appendChild(linha(p, aoTocar)); }); if (!itens.length) ul.appendChild(el('li', 'vazio', msg)); }
   function desenharLista() {
     var t = $('busca').value.trim();
     $('painel').style.display = t ? 'none' : '';
@@ -449,6 +452,7 @@
   function separar() {
     var a = { falta: [], recontar: [], zerados: [], feito: [] };
     prods().slice().sort(ordem).forEach(function (p) { a[pendente(p.id) ? 'recontar' : feitoP(p.id) ? 'feito' : p.conta || p.local ? 'falta' : 'zerados'].push(p); });
+    a.falta = a.falta.filter(function (p) { return pedidoDe(p.id); }).concat(a.falta.filter(function (p) { return !pedidoDe(p.id); }));
     return a;
   }
   var restArmado = 0;
