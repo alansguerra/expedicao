@@ -542,7 +542,7 @@
     $('fTit').textContent = mov ? 'Contar de novo' : 'Não bateu';
     $('fNome').textContent = p.nome + ' (' + p.sku + ')';
     $('fQtd').textContent = 'Contado: ' + num(t) + (ns.length > 1 ? ' (' + ns.map(function (n) { return n + ' ' + num(quem[n]); }).join(' + ') + ')' : '') + (rotEmb(p) ? ' · ' + rotEmb(p) : '');
-    $('fDica').textContent = mov ? 'Saiu pedido deste produto perto da hora da contagem.' : p.vend && t < p.vend ? 'São ' + num(p.vend) + ' vendidos ainda não embalados. Já separaram algum? O separado conta junto.' : p.vend ? 'Conte junto ' + (p.vend > 1 ? 'os ' + num(p.vend) + ' vendidos ainda não embalados.' : 'o vendido ainda não embalado.') : '';
+    $('fDica').textContent = mov ? 'Saiu pedido deste produto perto da hora da contagem.' : p.vend && t < p.vend ? 'São ' + num(p.vend) + ' vendidos que ainda deviam estar na prateleira. Confira se sobrou algum em outro lugar. Não conte a mesa de separação.' : p.vend ? 'Conte junto ' + (p.vend > 1 ? 'os ' + num(p.vend) + ' vendidos que ainda estão na prateleira.' : 'o vendido que ainda está na prateleira.') + ' A mesa de separação não conta.' : '';
     $('fMesmo').style.display = ns.length > 1 ? '' : 'none'; $('fMesmo').textContent = 'Era o mesmo lugar: vale só ' + num(quem[u.quem]) + ' (' + u.quem + ')';
     $('fIsso').style.display = u.re && !mov ? '' : 'none'; // só depois de contar pela segunda vez
     $('folha').classList.add('on');
