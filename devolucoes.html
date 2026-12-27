@@ -182,8 +182,8 @@
     if (at) { at.recebido = { como: (COMO.filter(function (x) { return x[0] === p.como; })[0] || [])[1], quem: quem, quando: 'agora' }; por('dev_dados', JSON.stringify(D)); }
     $('salvar').disabled = true;
     guardar({ id: R.id, passo: 0, itens: [['registrar', p]].concat(fotos.map(function (f) { return ['foto', f]; })) }).then(function () { $('salvar').disabled = false; bip = ''; $('nao').style.display = 'none'; $('busca').value = '';
-      var bom = p.como === 'perfeito' && (!g || p.memoria === 'nao'); // dois destinos só: bom vai para a prateleira, o resto vai para Trocas
-      $('fTit').textContent = bom ? 'Coloque na prateleira' : 'Coloque na caixa Trocas'; $('fTxt').textContent = p.produto; $('fim').classList.toggle('trocas', !bom);
+      var bom = p.como === 'perfeito' && (!g || p.memoria === 'nao'); // dois destinos só: bom volta ao estoque, o resto vai para Trocas
+      $('fTit').textContent = bom ? 'Devolva ao estoque' : 'Coloque na caixa Trocas'; $('fTxt').textContent = p.produto; $('fim').classList.toggle('trocas', !bom);
       var falta = irmaos(at)[0]; prox = falta || null; $('outro').textContent = falta ? 'Conferir o próximo: ' + falta.produto : 'Conferir outro pacote'; abrir('fim'); enviar(); }, function () { $('salvar').disabled = false; $('eConf').textContent = 'O celular não conseguiu guardar. Libere espaço e tente de novo.'; });
   };
   var prox = null;
