@@ -36,6 +36,7 @@
   .prod { display: flex; gap: 14px; margin: 14px 0; } .prod img { width: 112px; height: 112px; border-radius: 12px; object-fit: contain; background: #fff; flex: none; } .prod b { font-size: 20px; line-height: 1.25; display: block; margin: 6px 0; overflow-wrap: anywhere; }
   .cx { background: var(--card); border-radius: 12px; padding: 12px 14px; margin: 12px 0; } .cx.al { background: #3a2c00; color: #ffe19a; } .cx.ve { background: #123b25; color: #c9f5da; }
   .ops { display: grid; gap: 10px; } .op { min-height: 58px; padding: 12px 14px; border-radius: 12px; border: 2px solid var(--borda); background: var(--card); font-size: 17px; font-weight: 600; text-align: left; }
+  .op small { display: block; font-size: 14px; font-weight: 400; color: var(--sub); margin-top: 3px; } .op.on small { color: #fff; }
   .op.on { border-color: #fff; background: #2563eb; color: #fff; } .d2 { grid-template-columns: 1fr 1fr; } .d3 { grid-template-columns: 1fr 1fr 1fr; } .d3 .op, .d2 .op { text-align: center; }
   .ft { position: relative; } .ft input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; } .ft .op { width: 100%; text-align: center; display: grid; place-content: center; min-height: 92px; } .ft img { width: 100%; height: 92px; object-fit: cover; border-radius: 10px; display: block; }
   .ft:focus-within .op { outline: 3px solid #8ab8ff; }
@@ -69,7 +70,7 @@
   <div id="ficha"></div>
   <div id="cxManual" style="display:none"><h2>De qual loja é?</h2><div class="ops d2" id="gLoja"></div><label for="mProd">O que tem no pacote?</label><input id="mProd" maxlength="200" placeholder="SKU ou nome do produto"></div>
   <div id="cxGlico" style="display:none"><h2>Ligue o aparelho: há medições na memória?</h2><div class="ops d3" id="gMem"></div></div>
-  <h2>Como o produto chegou?</h2><div class="ops" id="gComo"></div>
+  <h2>Como o produto chegou?</h2><p class="sub">Olhe o produto, não o pacote em que ele veio.</p><div class="ops" id="gComo"></div>
   <div id="cxViu" style="display:none"><h2>O que você está vendo?</h2><div class="ops" id="gViu"></div></div>
   <h2 id="tFoto">Fotos</h2><p class="sub" id="dFoto"></p><div class="ops d3" id="gFoto"></div>
   <label for="obs">Observação (se precisar)</label><textarea id="obs" rows="2" maxlength="500"></textarea>
@@ -83,8 +84,8 @@
   var $ = function (i) { return document.getElementById(i); }, esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
   var ler = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, por = function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} };
   var pin = ler('dev_pin') || ler('exp_pin'), quem = ler('dev_quem'), D = { casos: [] }, at = null, R = null, bip = '', tela = '';
-  var COMO = [['perfeito', 'Lacrado ou perfeito'], ['embalagem', 'Só a embalagem está ruim'], ['defeito', 'Com defeito ou quebrado'], ['faltou', 'Faltou peça'], ['outro', 'Veio um produto diferente'], ['naosei', 'Não sei']];
-  var VIU = [['transporte', 'A caixa está amassada ou furada'], ['cliente', 'Tem marcas de uso, está sujo ou montado errado'], ['fabrica', 'Está sem uso, mas não funciona ou tem falha'], ['nossa', 'A caixa está inteira, mas o produto foi mal protegido'], ['naosei', 'Não dá para saber']];
+  var COMO = [['perfeito', 'Lacrado ou perfeito', 'Dá para vender de novo do jeito que está.'], ['embalagem', 'Produto bom, mas a embalagem dele estragou', 'A caixinha ou o plástico do fabricante. Não é a caixa nem o envelope que usamos para enviar.'], ['defeito', 'Com defeito ou quebrado'], ['faltou', 'Faltou peça'], ['outro', 'Veio um produto diferente'], ['naosei', 'Não sei']];
+  var VIU = [['transporte', 'O pacote do envio chegou amassado ou furado'], ['cliente', 'Tem marcas de uso, está sujo ou montado errado'], ['fabrica', 'Está sem uso, mas não funciona ou tem falha'], ['nossa', 'O pacote do envio chegou inteiro, mas o produto foi mal protegido dentro dele'], ['naosei', 'Não dá para saber']];
   function chamar(fn, args) {
     var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 60000);
     return fetch(API, { method: 'POST', signal: c.signal, body: JSON.stringify({ fn: fn, pin: pin, args: args || {} }) }).then(function (r) { return r.json(); }).then(function (r) { clearTimeout(t); if (!r.ok) { var e = new Error(r.erro || 'Erro no servidor'); e.servidor = true; throw e; } return r.dados; }, function (e) { clearTimeout(t); throw e; });
@@ -138,7 +139,7 @@
   }
 
   /* ---------- conferência ---------- */
-  function botoes(el, l, campo, depois) { el.innerHTML = l.map(function (x) { return '<button class="op" data-v="' + x[0] + '" aria-pressed="false">' + x[1] + '</button>'; }).join(''); el.onclick = function (e) { var b = e.target.closest('.op'); if (!b) return; R[campo] = b.dataset.v; [].forEach.call(el.children, function (y) { var on = y === b; y.classList.toggle('on', on); y.setAttribute('aria-pressed', on); }); depois(); }; }
+  function botoes(el, l, campo, depois) { el.innerHTML = l.map(function (x) { return '<button class="op" data-v="' + x[0] + '" aria-pressed="false">' + x[1] + (x[2] ? '<small>' + x[2] + '</small>' : '') + '</button>'; }).join(''); el.onclick = function (e) { var b = e.target.closest('.op'); if (!b) return; R[campo] = b.dataset.v; [].forEach.call(el.children, function (y) { var on = y === b; y.classList.toggle('on', on); y.setAttribute('aria-pressed', on); }); depois(); }; }
   /** Outros produtos do mesmo pacote que ainda faltam: cada um é conferido separado, porque um pode vir bom e o outro quebrado. */
   function irmaos(c) { return c ? D.casos.filter(function (x) { return x !== c && x.loja === c.loja && !x.recebido && (x.aberto || !c.aberto) && ((c.bling && x.bling === c.bling) || (c.codigos[0] && x.codigos[0] === c.codigos[0])); }) : []; }
   function conferir(c, achou) {
@@ -153,7 +154,7 @@
     botoes($('gLoja'), [['Turpial', 'Turpial'], ['Empório', 'Empório'], ['', 'Não sei']], 'loja', function () {});
     botoes($('gMem'), [['sim', 'Sim'], ['nao', 'Não'], ['naoliga', 'Não liga']], 'memoria', mudar);
     botoes($('gComo'), COMO, 'como', mudar); botoes($('gViu'), VIU, 'viu', mudar);
-    $('gFoto').innerHTML = [['etiqueta', 'Etiqueta'], ['caixa', 'Caixa'], ['produto', 'Produto']].map(function (x) { return '<div class="ft"><div class="op" id="ft_' + x[0] + '">' + x[1] + '</div><input type="file" accept="image/*" capture="environment" data-t="' + x[0] + '" aria-label="Foto: ' + x[1] + '"></div>'; }).join('');
+    $('gFoto').innerHTML = [['etiqueta', 'Etiqueta'], ['caixa', 'Pacote do envio'], ['produto', 'Produto']].map(function (x) { return '<div class="ft"><div class="op" id="ft_' + x[0] + '">' + x[1] + '</div><input type="file" accept="image/*" capture="environment" data-t="' + x[0] + '" aria-label="Foto: ' + x[1] + '"></div>'; }).join('');
     mudar(); abrir('conf');
   }
   function glico() { return at && /(^|[\s+])\d*\s*x?\s*(KIT-)?AC-GL/i.test(R.produto || ''); }
@@ -173,14 +174,14 @@
     var e = '', g = glico(); if (!at) R.produto = $('mProd').value.trim();
     if (!at && R.loja === undefined) e = 'Escolha a loja.'; else if (!at && !R.produto) e = 'Escreva o que tem no pacote.';
     else if (g && !R.memoria) e = 'Diga se há medições na memória do aparelho.'; else if (!R.como) e = 'Escolha como o produto chegou.'; else if (R.como === 'defeito' && !R.viu) e = 'Diga o que você está vendo.';
-    else if (problema() && Object.keys(R.fotos).length < 3) e = 'Faltam fotos: etiqueta, caixa e produto.';
+    else if (problema() && Object.keys(R.fotos).length < 3) e = 'Faltam fotos: etiqueta, pacote do envio e produto.';
     $('eConf').textContent = e; if (e) return; var c = at || {};
     var p = { id: R.id, chave: c.chave || '', loja: at ? c.loja : R.loja, canal: c.canal || '', bling: c.bling || '', venda: c.venda || '', cliente: c.cliente || '', produto: R.produto, como: R.como, viu: R.viu || '', memoria: g ? R.memoria : '', glico: g, obs: $('obs').value.trim(), quem: quem, codigo: R.codigo, achou: R.achou };
     var fotos = Object.keys(R.fotos).map(function (t) { return { id: R.id, tipo: t, n: 1, img: R.fotos[t] }; });
     if (at) { at.recebido = { como: (COMO.filter(function (x) { return x[0] === p.como; })[0] || [])[1], quem: quem, quando: 'agora' }; por('dev_dados', JSON.stringify(D)); }
     $('salvar').disabled = true;
     guardar({ id: R.id, passo: 0, itens: [['registrar', p]].concat(fotos.map(function (f) { return ['foto', f]; })) }).then(function () { $('salvar').disabled = false; bip = ''; $('nao').style.display = 'none'; $('busca').value = '';
-      $('fTit').textContent = 'Pronto'; $('fTxt').textContent = g && (p.memoria !== 'nao' || p.como === 'defeito') ? 'Não volta para a venda. Deixe separado para descarte.' : p.como === 'perfeito' ? 'Pode voltar para a prateleira depois que a Márcia aprovar a nota.' : p.como === 'embalagem' ? 'Deixe separado para reembalar.' : 'Deixe separado e identificado. Não descarte: o marketplace pode pedir mais provas.';
+      $('fTit').textContent = 'Pronto'; $('fTxt').textContent = g && (p.memoria !== 'nao' || p.como === 'defeito') ? 'Não volta para a venda. Deixe separado para descarte.' : p.como === 'perfeito' ? 'Pode voltar para a prateleira depois que a Márcia aprovar a nota.' : p.como === 'embalagem' ? 'Deixe separado para trocar a embalagem do produto.' : 'Deixe separado e identificado. Não descarte: o marketplace pode pedir mais provas.';
       var falta = irmaos(at)[0]; prox = falta || null; $('outro').textContent = falta ? 'Conferir o próximo: ' + falta.produto : 'Conferir outro pacote'; abrir('fim'); enviar(); }, function () { $('salvar').disabled = false; $('eConf').textContent = 'O celular não conseguiu guardar. Libere espaço e tente de novo.'; });
   };
   var prox = null;
