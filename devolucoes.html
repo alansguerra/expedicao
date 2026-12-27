@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f1115">
+<meta name="robots" content="noindex">
+<title>Devoluções</title>
+<!-- Conferência dos pacotes que voltam. Fala só com o "Devoluções - Servidor". Sem internet, a conferência fica na fila do celular e vai depois. -->
+<style>
+  :root { --bg: #0f1115; --card: #1a1d24; --borda: #2a2f3a; --txt: #eef1f6; --sub: #a6afbe; --ok: #1f9d55; --erro: #d93636; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--txt); font: 17px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, input, textarea { font-family: inherit; color: inherit; }
+  button { cursor: pointer; touch-action: manipulation; }
+  :focus-visible { outline: 3px solid #8ab8ff; outline-offset: 2px; }
+  .tela { display: none; max-width: 560px; margin: 0 auto; padding: 0 14px 40px; } .tela.on { display: block; }
+  h1 { font-size: 24px; margin: 18px 0 4px; } h2 { font-size: 17px; margin: 24px 0 10px; } p { margin: 6px 0; }
+  .sub { color: var(--sub); font-size: 15px; }
+  label { display: block; font-weight: 600; margin: 18px 0 6px; }
+  input, textarea { width: 100%; min-height: 52px; padding: 12px 14px; font-size: 18px; border-radius: 10px; border: 1px solid #4a5263; background: var(--card); }
+  .btn { display: block; width: 100%; min-height: 58px; border: 0; border-radius: 12px; font-size: 18px; font-weight: 700; background: #2563eb; color: #fff; margin-top: 18px; padding: 12px; }
+  .btn:disabled { opacity: .4; } .btn.sec { background: var(--card); border: 1px solid var(--borda); font-size: 16px; min-height: 50px; margin-top: 12px; }
+  .camera { position: relative; margin: 12px 0; border-radius: 14px; overflow: hidden; background: #000; height: 30vh; min-height: 170px; }
+  .camera video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .mira { position: absolute; inset: 14% 10% 40px; border: 3px solid rgba(255,255,255,.75); border-radius: 12px; }
+  .camera .msg { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 8px; text-align: center; background: rgba(0,0,0,.7); font-size: 15px; }
+  #luz { position: absolute; top: 8px; right: 8px; width: auto; margin: 0; min-height: 44px; display: none; background: rgba(0,0,0,.6); }
+  .item { display: flex; width: 100%; gap: 12px; align-items: center; text-align: left; padding: 12px; margin-bottom: 10px; border-radius: 12px; border: 1px solid var(--borda); background: var(--card); font-size: 16px; }
+  .item img { width: 58px; height: 58px; border-radius: 8px; object-fit: cover; background: #fff; flex: none; }
+  .item div { min-width: 0; overflow-wrap: anywhere; } .item b { display: block; } .item span { display: block; color: var(--sub); font-size: 14px; }
+  .loja { display: inline-block !important; color: #fff !important; font-weight: 700; border-radius: 6px; padding: 1px 8px; font-size: 13px !important; } .Turpial { background: #17709F; } .Empório { background: #B3372A; }
+  .prod { display: flex; gap: 14px; margin: 14px 0; } .prod img { width: 112px; height: 112px; border-radius: 12px; object-fit: contain; background: #fff; flex: none; } .prod b { font-size: 20px; line-height: 1.25; display: block; margin: 6px 0; overflow-wrap: anywhere; }
+  .cx { background: var(--card); border-radius: 12px; padding: 12px 14px; margin: 12px 0; } .cx.al { background: #3a2c00; color: #ffe19a; } .cx.ve { background: #123b25; color: #c9f5da; }
+  .ops { display: grid; gap: 10px; } .op { min-height: 58px; padding: 12px 14px; border-radius: 12px; border: 2px solid var(--borda); background: var(--card); font-size: 17px; font-weight: 600; text-align: left; }
+  .op.on { border-color: #fff; background: #2563eb; color: #fff; } .d2 { grid-template-columns: 1fr 1fr; } .d3 { grid-template-columns: 1fr 1fr 1fr; } .d3 .op, .d2 .op { text-align: center; }
+  .ft { position: relative; } .ft input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; } .ft .op { width: 100%; text-align: center; display: grid; place-content: center; min-height: 92px; } .ft img { width: 100%; height: 92px; object-fit: cover; border-radius: 10px; display: block; }
+  .ft:focus-within .op { outline: 3px solid #8ab8ff; }
+  .topo { display: flex; align-items: center; gap: 10px; padding: 12px 0 4px; } .topo b { flex: 1; font-size: 20px; } .topo .btn { width: auto; margin: 0; min-height: 46px; padding: 8px 16px; }
+  #fila { display: none; background: #3a2c00; color: #ffe19a; padding: 10px 14px; text-align: center; font-weight: 600; font-size: 15px; }
+  .erro { color: #ff9a9a; font-weight: 600; min-height: 24px; }
+  .fim { text-align: center; padding-top: 60px; } .fim .v { width: 96px; height: 96px; border-radius: 50%; background: var(--ok); margin: 0 auto 20px; display: grid; place-items: center; }
+  @media (prefers-reduced-motion: no-preference) { .fim .v { animation: p .25s ease-out; } @keyframes p { from { transform: scale(.7); } } }
+</style>
+</head>
+<body>
+<div id="fila" role="status"></div>
+<section id="inicio" class="tela">
+  <h1>Devoluções</h1><p class="sub">Conferência dos pacotes que voltam.</p>
+  <label for="quem">Quem está conferindo?</label><input id="quem" autocomplete="off" maxlength="30">
+  <div id="cxPin"><label for="pin">PIN (o mesmo da expedição)</label><input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12"></div>
+  <button class="btn" id="entrar">Começar</button><p class="erro" id="eIni" role="alert"></p>
+</section>
+<section id="bipar" class="tela">
+  <div class="topo"><b>Bipe a etiqueta</b><button class="btn sec" id="sair">Trocar pessoa</button></div>
+  <p class="sub">A etiqueta que está por cima. Não precisa descolar.</p>
+  <div class="camera"><video id="video" playsinline muted></video><div class="mira"></div><button class="btn sec" id="luz">Luz</button><div class="msg" id="cam">Abrindo a câmera…</div></div>
+  <div id="nao" class="cx al" style="display:none" role="alert"></div>
+  <input id="busca" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Buscar por SKU, cliente ou pedido" aria-label="Buscar por SKU, cliente ou pedido">
+  <div id="lista"></div>
+  <button class="btn sec" id="sem">Não está na lista</button>
+  <button class="btn sec" id="atual">Atualizar a lista</button><p class="sub" id="lido"></p>
+</section>
+<section id="conf" class="tela">
+  <div class="topo"><b>Confira o pacote</b><button class="btn sec" id="volta">Voltar</button></div>
+  <div id="ficha"></div>
+  <div id="cxManual" style="display:none"><h2>De qual loja é?</h2><div class="ops d2" id="gLoja"></div><label for="mProd">O que tem no pacote?</label><input id="mProd" maxlength="200" placeholder="SKU ou nome do produto"></div>
+  <div id="cxGlico" style="display:none"><h2>Ligue o aparelho: há medições na memória?</h2><div class="ops d3" id="gMem"></div></div>
+  <h2>Como o produto chegou?</h2><div class="ops" id="gComo"></div>
+  <div id="cxViu" style="display:none"><h2>O que você está vendo?</h2><div class="ops" id="gViu"></div></div>
+  <h2 id="tFoto">Fotos</h2><p class="sub" id="dFoto"></p><div class="ops d3" id="gFoto"></div>
+  <label for="obs">Observação (se precisar)</label><textarea id="obs" rows="2" maxlength="500"></textarea>
+  <p class="erro" id="eConf" role="alert"></p><button class="btn" id="salvar">Concluir</button>
+</section>
+<section id="fim" class="tela"><div class="fim"><div class="v"><svg width="52" height="52" viewBox="0 0 52 52" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 27l10 10 19-22"/></svg></div><h1 id="fTit"></h1><p id="fTxt"></p><button class="btn" id="outro">Conferir outro pacote</button></div></section>
+<script>
+(function () {
+  'use strict';
+  var API = 'https://script.google.com/macros/s/AKfycbxgyKrWBbjOC2aEqDgOxVSHtK79hYzEdaoIOrUl8H_wnpuFwv10z_BK7XfjdRoDkb8bjg/exec';
+  var $ = function (i) { return document.getElementById(i); }, esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+  var ler = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, por = function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} };
+  var pin = ler('dev_pin') || ler('exp_pin'), quem = ler('dev_quem'), D = { casos: [] }, at = null, R = null, bip = '', tela = '';
+  var COMO = [['perfeito', 'Lacrado ou perfeito'], ['embalagem', 'Só a embalagem está ruim'], ['defeito', 'Com defeito ou quebrado'], ['faltou', 'Faltou peça'], ['outro', 'Veio um produto diferente'], ['naosei', 'Não sei']];
+  var VIU = [['transporte', 'A caixa está amassada ou furada'], ['cliente', 'Tem marcas de uso, está sujo ou montado errado'], ['fabrica', 'Está sem uso, mas não funciona ou tem falha'], ['nossa', 'A caixa está inteira, mas o produto foi mal protegido'], ['naosei', 'Não dá para saber']];
+  function chamar(fn, args) {
+    var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 60000);
+    return fetch(API, { method: 'POST', signal: c.signal, body: JSON.stringify({ fn: fn, pin: pin, args: args || {} }) }).then(function (r) { return r.json(); }).then(function (r) { clearTimeout(t); if (!r.ok) { var e = new Error(r.erro || 'Erro no servidor'); e.servidor = true; throw e; } return r.dados; }, function (e) { clearTimeout(t); throw e; });
+  }
+  function abrir(t) { tela = t; ['inicio', 'bipar', 'conf', 'fim'].forEach(function (x) { $(x).classList.toggle('on', x === t); }); scrollTo(0, 0); if (t === 'bipar') { listar(); camera(); } else parar(); }
+
+  /* ---------- entrada ---------- */
+  function inicio() { $('quem').value = quem; $('cxPin').style.display = pin ? 'none' : ''; abrir('inicio'); }
+  $('entrar').onclick = function () {
+    quem = $('quem').value.trim(); if (!pin) pin = $('pin').value.trim();
+    if (!quem) return $('eIni').textContent = 'Escreva o seu nome.'; if (!pin) return $('eIni').textContent = 'Digite o PIN.';
+    $('eIni').textContent = ''; $('entrar').disabled = true; $('entrar').textContent = 'Carregando…';
+    carregar().then(function () { por('dev_pin', pin); por('dev_quem', quem); abrir('bipar'); }, function (e) {
+      if (/PIN/.test(e.message)) { pin = ''; por('dev_pin', ''); $('cxPin').style.display = ''; $('pin').value = ''; $('eIni').textContent = e.message + '.'; }
+      else if (D.casos.length) abrir('bipar'); else $('eIni').textContent = e.servidor ? e.message : 'Sem internet. Tente de novo.';
+    }).then(function () { $('entrar').disabled = false; $('entrar').textContent = 'Começar'; });
+  };
+  $('sair').onclick = inicio;
+  function carregar() { return chamar('dados').then(function (d) { D = d; por('dev_dados', JSON.stringify(d)); if (tela === 'bipar') listar(); }); }
+  $('atual').onclick = function () { $('lido').textContent = 'Atualizando…'; carregar().catch(function (e) { $('lido').textContent = e.servidor ? e.message : 'Sem internet: a lista é a última carregada.'; }); };
+
+  /* ---------- lista ---------- */
+  function cartao(c) {
+    return '<button class="item" data-c="' + esc(c.chave) + '">' + (/^https:/.test(c.foto) ? '<img loading="lazy" alt="" src="' + esc(c.foto) + '">' : '') + '<div><b>' + esc(c.produto) + '</b><span>' + esc(c.cliente || 'Cliente não informado') + '</span><span><span class="loja ' + esc(c.loja) + '">' + esc(c.loja) + '</span> ' + esc(c.canal) + (c.bling ? ', pedido ' + esc(c.bling) : '') + '</span>' + (c.recebido ? '<span>Já conferido por ' + esc(c.recebido.quem) + '</span>' : '') + '</div></button>';
+  }
+  function listar() {
+    var b = $('busca').value.trim().toLowerCase(), l = D.casos, h = '';
+    $('lido').textContent = D.lido ? 'O robô atualizou esta lista em ' + D.lido + '.' : '';
+    if (b) { l = l.filter(function (c) { return [c.produto, c.cliente, c.bling, c.venda].join(' ').toLowerCase().indexOf(b) >= 0; }); h = l.length ? '<h2>' + l.length + (l.length > 1 ? ' encontrados' : ' encontrado') + '</h2>' + l.slice(0, 40).map(cartao).join('') : '<p class="sub">Nada encontrado com esse texto.</p>'; }
+    else {
+      l = l.filter(function (c) { return c.aberto && !c.recebido; });
+      var g = [['Já devem ter chegado', l.filter(function (c) { return /^(Chegou|Devolvido)/.test(c.situacao); })], ['Vindo para cá', l.filter(function (c) { return /^(Voltando|Parado|Comprador vai)/.test(c.situacao); })]];
+      h = g.filter(function (x) { return x[1].length; }).map(function (x) { return '<h2>' + x[0] + ' (' + x[1].length + ')</h2>' + x[1].map(cartao).join(''); }).join('') || '<p class="sub">Nenhum pacote esperado agora.</p>';
+    }
+    $('lista').innerHTML = h;
+  }
+  $('busca').oninput = listar;
+  $('lista').onclick = function (e) { var b = e.target.closest('.item'); if (b) conferir(D.casos.filter(function (c) { return c.chave === b.dataset.c; })[0], false); };
+  $('sem').onclick = function () { conferir(null, false); };
+
+  /* ---------- código: compara com tudo que o robô conhece da venda ---------- */
+  function achar(cod) {
+    var n = String(cod).toUpperCase().replace(/[^A-Z0-9]/g, ''), num = String(cod).match(/\d{9,}/g) || [];
+    return D.casos.filter(function (c) { return c.codigos.some(function (k) { k = k.toUpperCase().replace(/[^A-Z0-9]/g, ''); return k.length > 7 && (n.indexOf(k) >= 0 || (n.length > 9 && k.indexOf(n) >= 0) || num.indexOf(k) >= 0); }); });
+  }
+  function bipou(cod) {
+    var l = achar(cod); bip = cod; if (navigator.vibrate) navigator.vibrate(l.length ? 80 : [80, 60, 80]);
+    var a = l.filter(function (c) { return c.aberto; }); if (a.length) l = a;
+    if (l.length) return conferir(l.filter(function (c) { return !c.recebido; })[0] || l[0], true);
+    $('nao').style.display = ''; $('nao').innerHTML = '<b>Este código ainda não está ligado a um pedido.</b><br>Escolha o pacote na lista abaixo ou busque pelo SKU. O código fica guardado junto.';
+  }
+
+  /* ---------- conferência ---------- */
+  function botoes(el, l, campo, depois) { el.innerHTML = l.map(function (x) { return '<button class="op" data-v="' + x[0] + '" aria-pressed="false">' + x[1] + '</button>'; }).join(''); el.onclick = function (e) { var b = e.target.closest('.op'); if (!b) return; R[campo] = b.dataset.v; [].forEach.call(el.children, function (y) { var on = y === b; y.classList.toggle('on', on); y.setAttribute('aria-pressed', on); }); depois(); }; }
+  /** Outros produtos do mesmo pacote que ainda faltam: cada um é conferido separado, porque um pode vir bom e o outro quebrado. */
+  function irmaos(c) { return c ? D.casos.filter(function (x) { return x !== c && x.loja === c.loja && !x.recebido && (x.aberto || !c.aberto) && ((c.bling && x.bling === c.bling) || (c.codigos[0] && x.codigos[0] === c.codigos[0])); }) : []; }
+  function conferir(c, achou) {
+    at = c; R = { id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10), achou: !!achou, codigo: bip, fotos: {} };
+    var pr = c ? c.produto : '', ir = irmaos(c); if (c) R.produto = pr;
+    $('cxManual').style.display = c ? 'none' : ''; $('mProd').value = ''; $('obs').value = ''; $('eConf').textContent = '';
+    $('ficha').innerHTML = c ? '<div class="prod">' + (/^https:/.test(c.foto) ? '<img alt="Foto do produto no anúncio" src="' + esc(c.foto) + '">' : '') + '<div><span class="loja ' + esc(c.loja) + '">' + esc(c.loja) + '</span><b>' + esc(pr) + '</b><span class="sub">' + esc(c.cliente) + '<br>' + esc(c.canal) + (c.bling ? ', pedido ' + esc(c.bling) : '') + '<br>Vendido em ' + esc(c.data) + '</span></div></div>'
+      + (ir.length ? '<div class="cx al"><b>Este pacote tem mais ' + (ir.length > 1 ? ir.length + ' produtos' : 'um produto') + '.</b> Confira aqui só este. O outro vem na sequência.</div>' : '')
+      + (c.motivo ? '<div class="cx"><b>O cliente disse:</b> ' + esc(c.motivo) + '</div>' : '')
+      + (c.recebido ? '<div class="cx al">Este pacote já foi conferido por ' + esc(c.recebido.quem) + ' em ' + esc(c.recebido.quando) + ' (' + esc(c.recebido.como) + '). Se concluir de novo, vale a última conferência.</div>' : c.registrado ? '<div class="cx al">Esta devolução já está registrada na planilha.</div>' : '')
+      : '<p class="sub">Use quando o pacote não aparece na lista. A Márcia recebe para descobrir a venda.</p>';
+    botoes($('gLoja'), [['Turpial', 'Turpial'], ['Empório', 'Empório'], ['', 'Não sei']], 'loja', function () {});
+    botoes($('gMem'), [['sim', 'Sim'], ['nao', 'Não'], ['naoliga', 'Não liga']], 'memoria', mudar);
+    botoes($('gComo'), COMO, 'como', mudar); botoes($('gViu'), VIU, 'viu', mudar);
+    $('gFoto').innerHTML = [['etiqueta', 'Etiqueta'], ['caixa', 'Caixa'], ['produto', 'Produto']].map(function (x) { return '<div class="ft"><div class="op" id="ft_' + x[0] + '">' + x[1] + '</div><input type="file" accept="image/*" capture="environment" data-t="' + x[0] + '" aria-label="Foto: ' + x[1] + '"></div>'; }).join('');
+    mudar(); abrir('conf');
+  }
+  function glico() { return at && /(^|[\s+])\d*\s*x?\s*(KIT-)?AC-GL/i.test(R.produto || ''); }
+  function problema() { return /^(defeito|faltou|outro|naosei)$/.test(R.como || '') || R.memoria === 'sim' || R.memoria === 'naoliga'; }
+  function mudar() {
+    $('cxGlico').style.display = glico() ? '' : 'none'; $('cxViu').style.display = R.como === 'defeito' ? '' : 'none'; if (R.como !== 'defeito') { R.viu = ''; }
+    var p = problema(); $('tFoto').textContent = p ? 'Tire as fotos' : 'Fotos (se quiser)';
+    $('dFoto').textContent = p ? 'Precisa das três. Elas são a prova na disputa com o marketplace.' : 'Com o produto em ordem, não precisa.';
+  }
+  $('gFoto').onchange = function (e) {
+    var f = e.target.files && e.target.files[0], t = e.target.dataset.t; if (!f) return; var u = URL.createObjectURL(f), i = new Image();
+    i.onload = function () { var k = Math.min(1, 1400 / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); var d = c.toDataURL('image/jpeg', .72); R.fotos[t] = d.split(',')[1]; $('ft_' + t).innerHTML = '<img alt="Foto tirada: ' + t + '" src="' + d + '">'; $('ft_' + t).classList.add('on'); $('eConf').textContent = ''; URL.revokeObjectURL(u); };
+    i.onerror = function () { $('eConf').textContent = 'Não consegui ler essa foto. Tire de novo.'; }; i.src = u;
+  };
+  $('volta').onclick = function () { bip = ''; $('nao').style.display = 'none'; abrir('bipar'); };
+  $('salvar').onclick = function () {
+    var e = '', g = glico(); if (!at) R.produto = $('mProd').value.trim();
+    if (!at && R.loja === undefined) e = 'Escolha a loja.'; else if (!at && !R.produto) e = 'Escreva o que tem no pacote.';
+    else if (g && !R.memoria) e = 'Diga se há medições na memória do aparelho.'; else if (!R.como) e = 'Escolha como o produto chegou.'; else if (R.como === 'defeito' && !R.viu) e = 'Diga o que você está vendo.';
+    else if (problema() && Object.keys(R.fotos).length < 3) e = 'Faltam fotos: etiqueta, caixa e produto.';
+    $('eConf').textContent = e; if (e) return; var c = at || {};
+    var p = { id: R.id, chave: c.chave || '', loja: at ? c.loja : R.loja, canal: c.canal || '', bling: c.bling || '', venda: c.venda || '', cliente: c.cliente || '', produto: R.produto, como: R.como, viu: R.viu || '', memoria: g ? R.memoria : '', glico: g, obs: $('obs').value.trim(), quem: quem, codigo: R.codigo, achou: R.achou };
+    var fotos = Object.keys(R.fotos).map(function (t) { return { id: R.id, tipo: t, n: 1, img: R.fotos[t] }; });
+    if (at) { at.recebido = { como: (COMO.filter(function (x) { return x[0] === p.como; })[0] || [])[1], quem: quem, quando: 'agora' }; por('dev_dados', JSON.stringify(D)); }
+    $('salvar').disabled = true;
+    guardar({ id: R.id, passo: 0, itens: [['registrar', p]].concat(fotos.map(function (f) { return ['foto', f]; })) }).then(function () { $('salvar').disabled = false; bip = ''; $('nao').style.display = 'none'; $('busca').value = '';
+      $('fTit').textContent = 'Pronto'; $('fTxt').textContent = g && (p.memoria !== 'nao' || p.como === 'defeito') ? 'Não volta para a venda. Deixe separado para descarte.' : p.como === 'perfeito' ? 'Pode voltar para a prateleira depois que a Márcia aprovar a nota.' : p.como === 'embalagem' ? 'Deixe separado para reembalar.' : 'Deixe separado e identificado. Não descarte: o marketplace pode pedir mais provas.';
+      var falta = irmaos(at)[0]; prox = falta || null; $('outro').textContent = falta ? 'Conferir o próximo: ' + falta.produto : 'Conferir outro pacote'; abrir('fim'); enviar(); }, function () { $('salvar').disabled = false; $('eConf').textContent = 'O celular não conseguiu guardar. Libere espaço e tente de novo.'; });
+  };
+  var prox = null;
+  $('outro').onclick = function () { if (prox) conferir(prox, false); else abrir('bipar'); };
+
+  /* ---------- fila: guarda no celular e só apaga depois que o servidor confirma ---------- */
+  var banco = new Promise(function (ok, no) { var r = indexedDB.open('devolucoes', 1); r.onupgradeneeded = function () { r.result.createObjectStore('fila', { keyPath: 'id' }); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; });
+  function bd(modo, f) { return banco.then(function (b) { return new Promise(function (ok, no) { var t = b.transaction('fila', modo), r = f(t.objectStore('fila')); t.oncomplete = function () { ok(r.result); }; t.onerror = t.onabort = function () { no(t.error); }; }); }); }
+  function guardar(x) { return bd('readwrite', function (s) { return s.put(x); }).then(contar); }
+  function contar() { return bd('readonly', function (s) { return s.getAll(); }).then(function (l) { $('fila').style.display = l.length ? 'block' : 'none'; $('fila').textContent = l.length ? l.length + (l.length > 1 ? ' conferências' : ' conferência') + ' para enviar. Não feche esta página até sumir.' + (l[0].erro ? ' ' + l[0].erro : '') : ''; return l; }); }
+  var indo = false;
+  function enviar() {
+    if (indo || !pin) return; indo = true;
+    contar().then(function (l) {
+      return l.reduce(function (ant, x) { return ant.then(function passo() {
+        if (x.passo >= x.itens.length) return bd('readwrite', function (s) { return s.delete(x.id); }).then(contar);
+        return chamar(x.itens[x.passo][0], x.itens[x.passo][1]).then(function () { x.passo++; x.erro = ''; return bd('readwrite', function (s) { return s.put(x); }).then(passo); }, function (e) { x.erro = e.servidor ? e.message : ''; return bd('readwrite', function (s) { return s.put(x); }).then(function () { throw e; }); });
+      }); }, Promise.resolve());
+    }).catch(function () {}).then(function () { indo = false; contar().catch(function () {}); });
+  }
+  addEventListener('online', enviar); setInterval(enviar, 30000);
+  addEventListener('beforeunload', function (e) { if ($('fila').style.display === 'block') { e.preventDefault(); e.returnValue = ''; } });
+
+  /* ---------- câmera ---------- */
+  var st = null, det = null, ult = '', luz = false;
+  function parar() { if (st) { st.getTracks().forEach(function (t) { t.stop(); }); st = null; } }
+  async function camera() {
+    if (st) return; var m = $('cam');
+    try {
+      if (!('BarcodeDetector' in window)) { m.textContent = 'Este navegador não lê códigos. Use a busca abaixo.'; return; }
+      if (!det) { var sup = await BarcodeDetector.getSupportedFormats(); det = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'itf', 'data_matrix', 'pdf417', 'codabar'].filter(function (f) { return sup.indexOf(f) >= 0; }) }); }
+      var s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      if (tela !== 'bipar') { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+      st = s; $('video').srcObject = s; await $('video').play(); m.textContent = 'Aponte para o código da etiqueta'; ult = '';
+      var cap = s.getVideoTracks()[0].getCapabilities ? s.getVideoTracks()[0].getCapabilities() : {}; $('luz').style.display = cap.torch ? 'block' : 'none'; olhar(s);
+    } catch (e) { m.textContent = 'Não consegui abrir a câmera. Use a busca abaixo.'; }
+  }
+  /** Lê todos os códigos da etiqueta e prefere o que já está ligado a um pedido. */
+  async function olhar(s) {
+    var sem = '', vezes = 0;
+    while (st === s) {
+      try {
+        var l = (await det.detect($('video'))).map(function (x) { return x.rawValue; }).filter(function (x) { return x && x.length > 7; });
+        if (st !== s) return; var bom = l.filter(function (x) { return achar(x).length; })[0];
+        if (bom) return bipou(bom);
+        if (l.length) { var j = l.sort().join(' | '); vezes = j === sem ? vezes + 1 : 1; sem = j; if (vezes === 4 && ult !== j) { ult = j; bipou(j); } }
+      } catch (e) {}
+      await new Promise(function (r) { setTimeout(r, 180); });
+    }
+  }
+  $('luz').onclick = function () { luz = !luz; st.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: luz }] }).catch(function () {}); };
+  document.addEventListener('visibilitychange', function () { if (document.hidden) parar(); else if (tela === 'bipar') camera(); });
+
+  try { D = JSON.parse(ler('dev_dados')) || D; } catch (e) {}
+  inicio(); enviar();
+  if (location.hostname === 'localhost') window.__t = { bipou: bipou, achar: achar };
+})();
+</script>
+</body>
+</html>
