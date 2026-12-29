@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icones/permuta-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icones/permuta-180.png">
 <link rel="manifest" href="icones/permuta.webmanifest">
-<!-- Produtos vêm do "Contagem - Servidor" (só leitura). Quem lança no Bling é o "Permuta - Servidor", um produto por vez; o mesmo ID nunca é lançado duas vezes. -->
+<!-- Produtos vêm do "Contagem - Servidor" (só leitura). Quem lança no Bling é o "Permuta - Servidor", um produto por vez. Juntar e Separar só aceitam o que está na aba App Receitas da planilha de Permutas; o mesmo ID nunca é lançado duas vezes. -->
 <style>
   :root { --bg: #0f1115; --card: #1a1d24; --borda: #2a2f3a; --txt: #eef1f6; --sub: #a6afbe; --ok: #1f9d55; --erro: #d93636; --turpial: #17709F; --emporio: #B3372A; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -44,6 +44,8 @@
   .vazio { color: var(--sub); padding: 16px 4px; }
   #lancar { position: sticky; bottom: 10px; box-shadow: 0 0 0 8px var(--bg); }
   #bipar.buscando .camera, #bipar.buscando #cxLista { display: none; } #bipar.buscando #busca { margin-top: 10px; }
+  #bipar.tr #busca, #bipar.tr #cxObs, #bipar.tr #lancar { display: none !important; }
+  .muda { border-radius: 12px; border: 1px solid var(--borda); background: var(--card); padding: 10px 12px; margin-top: 8px; } .muda div + div { margin-top: 6px; } .muda b { display: inline-block; min-width: 54px; } .muda .s b { color: #ff9a9a; } .muda .e b { color: #7fe0a6; }
   #produto.ativa { display: flex; flex-direction: column; gap: 10px; min-height: 430px; height: 100dvh; padding-bottom: 10px; }
   .pnome { font-size: 18px; font-weight: 700; } .conta { display: flex; align-items: center; gap: 10px; } .conta label { flex: 1; font-weight: 600; }
   #qtd { width: 46%; height: 60px; font-size: 36px; font-weight: 800; text-align: center; caret-color: transparent; }
@@ -62,11 +64,12 @@
 <body>
 
 <section id="inicio" class="tela">
-  <h1>Permuta entre lojas</h1>
-  <p class="aviso">Lance antes de tirar o produto da prateleira.</p>
-  <h2>De qual loja para qual loja?</h2><div class="sent" id="gSent"></div>
-  <h2>Motivo</h2><div class="mot" id="gMot"></div>
-  <h2><label for="quem">Quem está pegando?</label></h2><input id="quem" autocomplete="off" maxlength="30" placeholder="Nome">
+  <h1>O que você vai fazer?</h1>
+  <div class="mot" id="gModo"></div><p class="aviso" id="avModo"></p>
+  <div id="cxPm"><h2>De qual loja para qual loja?</h2><div class="sent" id="gSent"></div>
+  <h2>Motivo</h2><div class="mot" id="gMot"></div></div>
+  <div id="cxTr"><h2>Em qual loja?</h2><div class="sent" id="gLoja"></div></div>
+  <h2><label for="quem">Seu nome</label></h2><input id="quem" autocomplete="off" maxlength="30" placeholder="Nome">
   <div id="cxPin"><h2><label for="pin">PIN (o mesmo da expedição)</label></h2><input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12"></div>
   <button class="btn" id="btnComecar">Começar</button><p class="aviso" id="avInicio" role="alert"></p>
 </section>
@@ -107,7 +110,7 @@
   function semZero(c) { return String(c).trim().replace(/^0+/, ''); }
   function num(n) { return n.toLocaleString('pt-BR'); }
 
-  var db = { quem: '', pin: '', de: '', motivo: '', itens: [], obs: '' }, PRODS = { turpial: [], emporio: [] };
+  var db = { quem: '', pin: '', de: '', motivo: '', itens: [], obs: '', modo: 'permuta', loja: '', tr: null }, RECEITAS = [], recAtual = null, PRODS = { turpial: [], emporio: [] };
   try { Object.assign(db, JSON.parse(localStorage.getItem(CH) || '{}')); if (!db.pin) db.pin = localStorage.getItem('exp_pin') || ''; } catch (e) {}
   function gravar() { try { localStorage.setItem(CH, JSON.stringify(db)); } catch (e) {} }
   function para() { return db.de === 'turpial' ? 'emporio' : 'turpial'; }
@@ -116,13 +119,23 @@
   function bip(f, d, at) { if (!audio) return; var t = audio.currentTime + (at || 0), o = audio.createOscillator(), g = audio.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(.7, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + d + .02); }
   function erroSom() { bip(180, .2); bip(180, .2, .25); try { navigator.vibrate([200, 100, 200]); } catch (e) {} }
 
+  var MODOS = { permuta: ['Permuta', 'Passar produto de uma loja para a outra. Lance antes de tirar da prateleira.'], juntar: ['Juntar', 'Peças avulsas viram um kit, na mesma loja.'], separar: ['Separar', 'Um kit vira peças avulsas, na mesma loja.'] };
+  if (!MODOS[db.modo]) db.modo = 'permuta';
+  function ehTr() { return db.modo !== 'permuta'; }
+
   /* produtos */
   function carregar() {
     var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 40000);
     return fetch(API, { method: 'POST', signal: c.signal, body: JSON.stringify({ fn: 'dados', pin: db.pin, args: {} }) }).then(function (r) { return r.json(); }).then(function (j) {
       if (!j.ok) { var e = new Error(j.erro); e.servidor = true; throw e; }
       Object.keys(LOJAS).forEach(function (l) { PRODS[l] = ((j.dados.lojas[l] || {}).produtos || []).map(function (p) { return { id: p[0], sku: p[1], nome: p[2], cod: p[3], local: p[4] }; }); });
+      if (ehTr()) return chamar('receitas', {}, 40000).then(function (l) { RECEITAS = l; });
     }).finally(function () { clearTimeout(t); });
+  }
+  function chamar(fn, args, ms) {
+    var c = new AbortController(), t = setTimeout(function () { c.abort(); }, ms);
+    return fetch(LANCA, { method: 'POST', signal: c.signal, body: JSON.stringify({ fn: fn, pin: db.pin, args: args }) })
+      .then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) { var e = new Error(j.erro); e.servidor = true; throw e; } return j.dados; }).finally(function () { clearTimeout(t); });
   }
   function noDestino(p) { return PRODS[para()].filter(function (x) { return x.sku.toLowerCase() === p.sku.toLowerCase(); })[0]; }
   function porCodigo(c) { var a = PRODS[db.de].filter(function (p) { return p.cod && semZero(p.cod) === semZero(c); }); return a.length ? a : PRODS[db.de].filter(function (p) { return p.sku.toLowerCase() === String(c).trim().toLowerCase(); }); }
@@ -134,12 +147,12 @@
   var tela = '';
   function mostrar(t) {
     if (t !== 'inicio' && !PRODS.turpial.length) t = 'inicio';
-    if (t === 'produto' && !atual) t = 'bipar';
+    if (t === 'produto' && !(ehTr() ? recAtual : atual)) t = 'bipar';
     if (t === 'feito' && !resultado) t = 'inicio';
     if (lancando) return;
     tela = t; document.querySelectorAll('.tela').forEach(function (s) { s.classList.toggle('ativa', s.id === t); });
-    document.querySelectorAll('.tSent').forEach(function (e) { e.textContent = ''; if (db.de) sentido(e, db.de); });
-    document.querySelectorAll('.tQuem').forEach(function (e) { e.textContent = db.motivo + ' · ' + db.quem; });
+    document.querySelectorAll('.tSent').forEach(function (e) { e.textContent = ''; if (ehTr()) { if (db.loja) { e.appendChild(document.createTextNode(MODOS[db.modo][0] + ' ')); e.appendChild(el('span', 'loja ' + db.loja, LOJAS[db.loja])); } } else if (db.de) sentido(e, db.de); });
+    document.querySelectorAll('.tQuem').forEach(function (e) { e.textContent = (ehTr() ? '' : db.motivo + ' · ') + db.quem; });
     if (t === 'inicio') desenharInicio();
     if (t === 'bipar') { $('busca').value = ''; $('busca').blur(); $('obs').value = db.obs; desenharLista(); abrirCamera(); }
     if (t === 'inicio' || t === 'feito') fecharCamera();
@@ -151,6 +164,11 @@
   function sentido(e, de) { var pr = de === 'turpial' ? 'emporio' : 'turpial'; e.appendChild(el('span', 'loja ' + de, LOJAS[de])); e.appendChild(document.createTextNode(' → ')); e.appendChild(el('span', 'loja ' + pr, LOJAS[pr])); }
 
   function desenharInicio() {
+    var o = $('gModo'); o.textContent = '';
+    Object.keys(MODOS).forEach(function (x) { var b = el('button', 'op' + (db.modo === x ? ' sel' : ''), MODOS[x][0]); b.setAttribute('aria-pressed', db.modo === x); b.onclick = function () { db.modo = x; $('avInicio').textContent = ''; guardarQuem(); desenharInicio(); }; o.appendChild(b); });
+    $('avModo').textContent = MODOS[db.modo][1]; $('cxPm').style.display = ehTr() ? 'none' : ''; $('cxTr').style.display = ehTr() ? '' : 'none';
+    var j = $('gLoja'); j.textContent = '';
+    Object.keys(LOJAS).forEach(function (l) { var b = el('button', 'op' + (db.loja === l ? ' sel' : '')); b.appendChild(el('span', 'loja ' + l, LOJAS[l])); b.setAttribute('aria-pressed', db.loja === l); b.onclick = function () { db.loja = l; guardarQuem(); desenharInicio(); }; j.appendChild(b); });
     var g = $('gSent'); g.textContent = '';
     ['turpial', 'emporio'].forEach(function (de) {
       var b = el('button', 'op' + (db.de === de ? ' sel' : '')); sentido(b, de); b.setAttribute('aria-pressed', db.de === de);
@@ -168,7 +186,8 @@
     var a = $('avInicio'), b = this; guardarQuem(); a.className = 'aviso ruim';
     try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {}
     var pin = db.pin || $('pin').value.trim();
-    var falta = !db.de ? 'Escolha o sentido.' : !db.motivo ? 'Escolha o motivo.' : !db.quem ? 'Digite o nome.' : !pin ? 'Digite o PIN.' : '';
+    if (ehTr() && db.tr) { db.modo = db.tr.tipo; db.loja = db.tr.loja; } // termina primeiro o que ficou pela metade
+    var falta = ehTr() ? (!db.loja ? 'Escolha a loja.' : !db.quem ? 'Digite o nome.' : !pin ? 'Digite o PIN.' : '') : !db.de ? 'Escolha o sentido.' : !db.motivo ? 'Escolha o motivo.' : !db.quem ? 'Digite o nome.' : !pin ? 'Digite o PIN.' : '';
     if (falta) { a.textContent = falta; return; }
     db.pin = pin; b.disabled = true; a.className = 'aviso'; a.textContent = 'Carregando produtos…';
     carregar().then(function () { gravar(); a.textContent = ''; ir('bipar'); }, function (e) {
@@ -184,6 +203,7 @@
   }
   function achar(id) { return PRODS[db.de].filter(function (p) { return p.id === id; })[0] || (function (i) { return i ? { id: id, sku: i.sku, nome: i.sku, cod: '', local: '' } : null; })(db.itens.filter(function (x) { return x.id === id; })[0]); }
   function desenharLista() {
+    $('bipar').classList.toggle('tr', ehTr()); if (ehTr()) return desenharReceitas();
     var t = $('busca').value.trim(); $('bipar').classList.toggle('buscando', !!t || !!varios);
     var a = $('achados'); a.textContent = '';
     if (t || varios) { var r = varios || buscar(t); r.forEach(function (p) { a.appendChild(linha(p, 0, abrir)); }); if (!r.length) a.appendChild(el('li', 'vazio', 'Nenhum produto encontrado na ' + LOJAS[db.de] + '.')); }
@@ -198,6 +218,7 @@
   $('busca').onkeydown = function (e) { if (e.key === 'Enter') { var p = porCodigo(this.value); if (p.length === 1) abrir(p[0]); } };
   $('obs').oninput = function () { db.obs = this.value; gravar(); };
   function lido(c) {
+    if (ehTr()) return lidoTr(c);
     var p = porCodigo(c);
     if (!p.length) { erroSom(); avisar('Código ' + c + ' não encontrado na ' + LOJAS[db.de] + '. Use a busca.', true); pausa = Date.now() + 3000; return; }
     bip(1760, .12); try { navigator.vibrate(60); } catch (e) {}
@@ -208,6 +229,7 @@
   /* produto */
   var atual = null;
   function abrir(p) {
+    $('btnPor').disabled = false;
     varios = null; if (lancando) return;
     var pend = db.itens.filter(function (x) { return x.id === p.id && x.pm; })[0];
     if (pend) { avisar(p.sku + ' está em andamento. Toque em Lançar para concluir antes de mudar.', true); pausa = Date.now() + 3000; $('busca').value = ''; desenharLista(); return; }
@@ -219,10 +241,11 @@
     ir('produto');
   }
   var limpar = false;
-  function tecla(t) { var q = $('qtd'), v = limpar ? '' : q.value; limpar = false; $('qErro').textContent = ''; if (t === '⌫') v = v.slice(0, -1); else if (v.length < 14) v = v === '0' ? t : v + t; q.value = v; }
+  function tecla(t) { if (ehTr() && (db.tr || lancando)) return; var q = $('qtd'), v = limpar ? '' : q.value; limpar = false; $('qErro').textContent = ''; if (t === '⌫') v = v.slice(0, -1); else if (v.length < 14) v = v === '0' ? t : v + t; q.value = v; if (ehTr()) desenharMuda(); }
   ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].forEach(function (t) { var b = el('button', '', t); if (!t) b.style.visibility = 'hidden'; if (t === '⌫') b.setAttribute('aria-label', 'Apagar'); b.onclick = function () { tecla(t); }; $('teclas').appendChild(b); });
   document.addEventListener('keydown', function (e) { if (tela !== 'produto' || e.ctrlKey || e.metaKey) return; if (/^\d$/.test(e.key)) tecla(e.key); else if (e.key === 'Backspace') { e.preventDefault(); tecla('⌫'); } else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') $('btnPor').click(); });
   $('btnPor').onclick = function () {
+    if (ehTr()) return lancarTr();
     var n = +$('qtd').value;
     if (!n) { $('qErro').textContent = 'Digite a quantidade.'; return; }
     if (n > 9999) { $('qErro').textContent = 'Número grande demais. Será que o código de barras entrou aqui?'; return; }
@@ -230,6 +253,58 @@
     gravar(); avisar(atual.sku + ': ' + num(n)); pausa = Date.now() + 1500; history.back();
   };
   $('btnTirar').onclick = function () { db.itens = db.itens.filter(function (x) { return x.id !== atual.id; }); gravar(); history.back(); };
+
+  /* juntar e separar */
+  function daLoja(sku, loja) { return PRODS[loja].filter(function (p) { return p.sku === sku; })[0]; }
+  function desenharReceitas() {
+    var l = $('lista'), a = $('achados'); l.textContent = ''; a.textContent = ''; $('bipar').classList.remove('buscando');
+    if (db.tr) {
+      $('tLista').textContent = 'Ficou pela metade: conclua antes de fazer outra';
+      var li = linha(daLoja(db.tr.kit, db.tr.loja) || { sku: db.tr.kit, nome: db.tr.kit, local: '' }, db.tr.qtd, function () { abrirReceita({ kit: db.tr.kit, pecas: db.tr.pecas }); }); li.querySelector('.m').appendChild(el('span', 'sub est ruim', 'Toque para concluir. Não lança em dobro.')); l.appendChild(li); return;
+    }
+    $('tLista').textContent = RECEITAS.length ? 'Bipe ou toque no kit que vai ' + (db.modo === 'juntar' ? 'montar' : 'abrir') : 'Nenhum kit cadastrado. Avise o Alan.';
+    RECEITAS.forEach(function (r) { var li = linha(daLoja(r.kit, db.loja) || { sku: r.kit, nome: r.kit, local: '' }, 0, function () { abrirReceita(r); }); li.querySelector('.m').appendChild(el('span', 'sub', r.pecas.map(function (x) { return (x.qtd > 1 ? x.qtd + ' ' : '') + x.sku; }).join(' + '))); l.appendChild(li); });
+  }
+  function lidoTr(c) {
+    if (db.tr) return;
+    var s = PRODS[db.loja].filter(function (p) { return p.cod && semZero(p.cod) === semZero(c); }).map(function (p) { return p.sku; });
+    var r = RECEITAS.filter(function (x) { return s.indexOf(x.kit) >= 0; }); if (!r.length) r = RECEITAS.filter(function (x) { return x.pecas.some(function (y) { return s.indexOf(y.sku) >= 0; }); });
+    if (r.length !== 1) { erroSom(); avisar(r.length ? 'Esta peça está em mais de um kit. Toque no kit certo.' : 'Este código não é de nenhum kit cadastrado.', true); pausa = Date.now() + 3000; return; }
+    bip(1760, .12); abrirReceita(r[0]);
+  }
+  function abrirReceita(r) {
+    if (lancando) return;
+    var loja = db.tr ? db.tr.loja : db.loja, sem = [r.kit].concat(r.pecas.map(function (x) { return x.sku; })).filter(function (s) { return !daLoja(s, loja); });
+    if (sem.length && !db.tr) { erroSom(); avisar(sem.join(', ') + ' não existe no cadastro da loja ' + LOJAS[loja] + '. Avise o Alan.', true); return; }
+    recAtual = r; var k = daLoja(r.kit, loja) || { nome: r.kit, local: '' };
+    $('pNome').textContent = k.nome; $('pSub').textContent = r.kit + (k.local ? ' · ' + k.local : ''); $('qRot').textContent = db.modo === 'juntar' ? 'Quantos kits vai montar?' : 'Quantos kits vai abrir?';
+    $('qtd').value = db.tr ? db.tr.qtd : ''; limpar = false; $('qErro').textContent = ''; $('btnTirar').style.display = 'none'; $('btnPor').disabled = false; $('btnPor').textContent = db.tr ? 'Concluir' : 'Lançar'; desenharMuda(); ir('produto');
+  }
+  function desenharMuda() {
+    var c = $('pEmb'), n = +$('qtd').value || 0; c.textContent = ''; if (!recAtual) return;
+    var pecas = recAtual.pecas.map(function (x) { return num(n * x.qtd) + ' ' + x.sku; }).join(' + '), kit = num(n) + ' ' + recAtual.kit, j = db.modo === 'juntar', b = el('div', 'muda');
+    [['s', 'Sai', j ? pecas : kit], ['e', 'Entra', j ? kit : pecas]].forEach(function (x) { var d = el('div', x[0]); d.appendChild(el('b', '', x[1])); d.appendChild(document.createTextNode(x[2])); b.appendChild(d); }); c.appendChild(b);
+  }
+  async function lancarTr() {
+    var n = +$('qtd').value, e = $('qErro'), b = $('btnPor');
+    if (lancando) return;
+    if (!n) { e.textContent = 'Digite a quantidade.'; return; } if (n > 999) { e.textContent = 'Número grande demais. Será que o código de barras entrou aqui?'; return; }
+    if (!db.tr) { // guardado ANTES de enviar: se cair, continua com o mesmo ID
+      var pids = {}; [recAtual.kit].concat(recAtual.pecas.map(function (x) { return x.sku; })).forEach(function (s) { pids[s] = daLoja(s, db.loja).id; });
+      db.tr = { id: 'tr-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10), loja: db.loja, tipo: db.modo, kit: recAtual.kit, pecas: recAtual.pecas, pids: pids, qtd: n, quem: db.quem };
+    }
+    gravar(); lancando = true; b.disabled = true; b.textContent = 'Lançando… aguarde'; e.textContent = '';
+    var t = db.tr, r = null, erro = '';
+    try { r = await chamar('transformar', t, 120000); if (r.situacao === 'semsaldo') r = await perguntar(r.msg + ' Confira se é o kit e a loja certos.') ? await chamar('transformar', Object.assign({ forcar: true }, t), 120000) : { situacao: 'recusado', msg: 'Não lançado: sem saldo.' }; }
+    catch (x) { r = null; if (x.servidor) { if (/PIN incorreto/.test(x.message)) { db.pin = ''; erro = 'PIN incorreto. Volte ao início e digite de novo.'; } else erro = x.message + '. Toque de novo.'; } else erro = 'Sem resposta. Toque de novo: não lança em dobro.'; }
+    lancando = false; b.disabled = false;
+    if (r && (r.situacao === 'feito' || r.situacao === 'conferir' || r.situacao === 'recusado')) db.tr = null;
+    gravar();
+    if (!r || r.situacao === 'recusado' || r.situacao === 'falta' || r.situacao === 'ocupado') { erroSom(); e.textContent = r ? r.msg + (r.situacao === 'falta' ? ' Toque em Concluir.' : '') : erro; b.textContent = db.tr ? 'Concluir' : 'Lançar'; return; }
+    var ok = r.situacao === 'feito', x = $('res'); resultado = {}; x.textContent = ''; $('resLista').textContent = ''; x.className = 'res' + (ok ? '' : ' ruim');
+    x.appendChild(el('b', '', ok ? 'Feito' : 'Atenção: conferir no Bling')); x.appendChild(document.createTextNode(ok ? r.msg : r.msg + ' Não lance de novo e avise o Alan.')); $('resLista').appendChild($('pEmb').firstChild);
+    $('btnNova').textContent = 'Fazer outra'; if (ok) { bip(1320, .08); bip(1760, .12, .1); } else erroSom(); ir('feito', true);
+  }
 
   /* lançar */
   var resultado = null, lancando = false;
@@ -275,7 +350,7 @@
     $('btnNova').textContent = sobra ? 'Voltar para a lista' : 'Nova permuta';
     if (ruim) erroSom(); else { bip(1320, .08); bip(1760, .12, .1); } $('toast').style.display = 'none'; ir('feito', true);
   };
-  $('btnNova').onclick = function () { resultado = null; if (db.itens.length) { history.replaceState({ t: 'inicio' }, ''); ir('bipar'); } else ir('inicio', true); };
+  $('btnNova').onclick = function () { resultado = null; if (!ehTr() && db.itens.length) { history.replaceState({ t: 'inicio' }, ''); ir('bipar'); } else ir('inicio', true); };
   window.addEventListener('beforeunload', function (e) { if (lancando) e.preventDefault(); });
 
   /* câmera */
@@ -283,13 +358,13 @@
   async function abrirCamera() {
     if (stream || abrindo) return; abrindo = true; var m = $('camMsg'); m.textContent = 'Abrindo câmera…';
     try {
-      if (!('BarcodeDetector' in window)) { m.textContent = 'Este navegador não lê códigos. Use a busca abaixo.'; return; }
+      if (!('BarcodeDetector' in window)) { m.textContent = 'Este navegador não lê códigos. ' + (ehTr() ? 'Toque no kit abaixo.' : 'Use a busca abaixo.'); return; }
       if (!det) { var sup = await BarcodeDetector.getSupportedFormats(); det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'qr_code'].filter(function (f) { return sup.indexOf(f) >= 0; }) }); }
       var s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
       if (tela === 'inicio' || tela === 'feito' || document.hidden) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
       stream = s; $('video').srcObject = s; await $('video').play(); m.textContent = 'Aponte para o código de barras';
       var tr = s.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {}; $('btnLuz').style.display = cap.torch ? 'block' : 'none'; luz = false; ciclo(s);
-    } catch (e) { m.textContent = e && e.name === 'NotAllowedError' ? 'Câmera bloqueada. Libere no cadeado do endereço, ou use a busca.' : 'Câmera indisponível. Use a busca abaixo.'; }
+    } catch (e) { m.textContent = e && e.name === 'NotAllowedError' ? 'Câmera bloqueada. Libere no cadeado do endereço, ou use a lista abaixo.' : 'Câmera indisponível. Use a lista abaixo.'; }
     finally { abrindo = false; }
   }
   function fecharCamera() { if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; } }
