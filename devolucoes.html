@@ -71,7 +71,7 @@
 </section>
 <section id="trocas" class="tela">
   <div class="topo"><b>Caixa Trocas</b><button class="btn sec" id="trVolta">Voltar</button></div>
-  <p class="sub">Diga para onde vai cada produto. O que ficar sem resposta continua na caixa.</p>
+  <p class="sub">Produtos que talvez tivessem jeito. Já resolveu algum? Diga para onde ele foi.</p>
   <p class="erro" id="eTr" role="alert"></p>
   <div id="trLista"></div>
 </section>
@@ -82,6 +82,7 @@
   <div id="cxGlico" style="display:none"><h2>Tem medições na memória?</h2><div class="ops d3" id="gMem"></div></div>
   <h2>Como está o produto?</h2><div class="ops" id="gComo"></div>
   <div id="cxViu" style="display:none"><h2>O que aconteceu?</h2><div class="ops" id="gViu"></div></div>
+  <div id="cxJeito" style="display:none"><h2>Tem jeito?</h2><div class="ops" id="gJeito"></div></div>
   <h2 id="tFoto">Fotos</h2><p class="sub" id="dFoto"></p><div class="ops d3" id="gFoto"></div>
   <label for="obs">Observação (se precisar)</label><textarea id="obs" rows="2" maxlength="500"></textarea>
   <p class="erro" id="eConf" role="alert"></p><button class="btn" id="salvar">Concluir</button>
@@ -95,6 +96,7 @@
   var ler = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, por = function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} };
   var pin = ler('dev_pin') || ler('exp_pin'), quem = ler('dev_quem'), D = { casos: [] }, at = null, R = null, bip = '', tela = '';
   var COMO = [['perfeito', 'Perfeito'], ['embalagem', 'Embalagem do produto muito danificada'], ['defeito', 'Quebrado ou com defeito'], ['faltou', 'Faltando peça'], ['outro', 'Produto errado'], ['naosei', 'Não sei']];
+  var JEITO = [['nao', 'Não tem jeito: vai para Perdas'], ['talvez', 'Talvez tenha: guardar na caixa Trocas']];
   var VIU = [['transporte', 'Pacote amassado ou furado'], ['cliente', 'Produto usado ou sujo'], ['fabrica', 'Novo, mas não funciona'], ['nossa', 'Mal embalado por nós'], ['naosei', 'Não sei']];
   function chamar(fn, args) {
     var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 60000);
@@ -123,7 +125,7 @@
   }
   function listar() {
     var b = $('busca').value.trim().toLowerCase(), l = D.casos, h = '';
-    var tr = D.trocas || [], pend = tr.filter(function (x) { return !x.decisao; }).length; $('irTr').style.display = decide() && tr.length ? '' : 'none'; $('irTr').textContent = pend ? 'Caixa Trocas: ' + pend + ' para decidir' : 'Caixa Trocas';
+    var tr = D.trocas || [], pend = tr.filter(function (x) { return !x.decisao; }).length; $('irTr').style.display = decide() && tr.length ? '' : 'none'; $('irTr').textContent = pend ? 'Caixa Trocas (' + pend + ')' : 'Desfazer uma decisão';
     $('lido').textContent = D.lido ? 'O robô atualizou esta lista em ' + D.lido + '.' : '';
     if (b) { l = l.filter(function (c) { return [c.produto, c.cliente, c.bling, c.venda].join(' ').toLowerCase().indexOf(b) >= 0; }); h = l.length ? '<h2>' + l.length + (l.length > 1 ? ' encontrados' : ' encontrado') + '</h2>' + l.slice(0, 40).map(cartao).join('') : '<p class="sub">Nada encontrado com esse texto.</p>'; }
     else {
@@ -186,13 +188,17 @@
       : '<p class="sub">Use quando o pacote não aparece na lista. A Márcia recebe para descobrir a venda.</p>';
     botoes($('gLoja'), [['Turpial', 'Turpial'], ['Empório', 'Empório'], ['', 'Não sei']], 'loja', function () {});
     botoes($('gMem'), [['sim', 'Sim'], ['nao', 'Não'], ['naoliga', 'Não liga']], 'memoria', mudar);
-    botoes($('gComo'), COMO, 'como', mudar); botoes($('gViu'), VIU, 'viu', mudar);
+    botoes($('gComo'), COMO, 'como', mudar); botoes($('gViu'), VIU, 'viu', mudar); botoes($('gJeito'), JEITO, 'jeito', mudar);
     $('gFoto').innerHTML = [['etiqueta', 'Etiqueta'], ['caixa', 'Pacote'], ['produto', 'Produto']].map(function (x) { return '<div class="ft"><div class="op" id="ft_' + x[0] + '">' + x[1] + '</div><input type="file" accept="image/*" capture="environment" data-t="' + x[0] + '" aria-label="Foto: ' + x[1] + '"></div>'; }).join('');
     mudar(); abrir('conf');
   }
   function glico() { return at && /(^|[\s+])\d*\s*x?\s*(KIT-)?AC-GL/i.test(R.produto || ''); }
   function problema() { return /^(defeito|faltou|outro|naosei)$/.test(R.como || '') || R.memoria === 'sim' || R.memoria === 'naoliga'; }
+  /** Dois destinos: perfeito volta ao estoque; o resto, Perdas ou caixa Trocas. Só o Alan e a Marcia escolhem; com outra pessoa, vai para a caixa Trocas. */
+  function bom() { return R.como === 'perfeito' && (!glico() || R.memoria === 'nao'); }
+  function perguntaJeito() { return !!R.como && !bom() && (!glico() || !!R.memoria) && decide(); }
   function mudar() {
+    $('cxJeito').style.display = perguntaJeito() ? '' : 'none';
     $('cxGlico').style.display = glico() ? '' : 'none'; $('cxViu').style.display = R.como === 'defeito' ? '' : 'none'; if (R.como !== 'defeito') { R.viu = ''; }
     var p = problema(); $('tFoto').textContent = p ? 'Tire as 3 fotos' : 'Fotos (se quiser)';
     $('dFoto').textContent = '';
@@ -207,15 +213,15 @@
     var e = '', g = glico(); if (!at) R.produto = $('mProd').value.trim();
     if (!at && R.loja === undefined) e = 'Escolha a loja.'; else if (!at && !R.produto) e = 'Escreva o que tem no pacote.';
     else if (g && !R.memoria) e = 'Diga se tem medições na memória.'; else if (!R.como) e = 'Escolha como está o produto.'; else if (R.como === 'defeito' && !R.viu) e = 'Diga o que aconteceu.';
+    else if (perguntaJeito() && !R.jeito) e = 'Diga se tem jeito.';
     else if (problema() && Object.keys(R.fotos).length < 3) e = 'Faltam fotos: etiqueta, pacote e produto.';
     $('eConf').textContent = e; if (e) return; var c = at || {};
-    var p = { id: R.id, chave: c.chave || '', loja: at ? c.loja : R.loja, canal: c.canal || '', bling: c.bling || '', venda: c.venda || '', cliente: c.cliente || '', produto: R.produto, como: R.como, viu: R.viu || '', memoria: g ? R.memoria : '', glico: g, obs: $('obs').value.trim(), quem: quem, codigo: R.codigo, achou: R.achou };
+    var p = { id: R.id, chave: c.chave || '', loja: at ? c.loja : R.loja, canal: c.canal || '', bling: c.bling || '', venda: c.venda || '', cliente: c.cliente || '', produto: R.produto, como: R.como, viu: R.viu || '', memoria: g ? R.memoria : '', glico: g, obs: $('obs').value.trim(), quem: quem, codigo: R.codigo, achou: R.achou, decisao: perguntaJeito() && R.jeito === 'nao' ? 'perdas' : '' };
     var fotos = Object.keys(R.fotos).map(function (t) { return { id: R.id, tipo: t, n: 1, img: R.fotos[t] }; });
     if (at) { at.recebido = { como: (COMO.filter(function (x) { return x[0] === p.como; })[0] || [])[1], quem: quem, quando: 'agora' }; por('dev_dados', JSON.stringify(D)); }
     $('salvar').disabled = true;
     guardar({ id: R.id, passo: 0, itens: [['registrar', p]].concat(fotos.map(function (f) { return ['foto', f]; })) }).then(function () { $('salvar').disabled = false; bip = ''; $('nao').style.display = 'none'; $('busca').value = '';
-      var bom = p.como === 'perfeito' && (!g || p.memoria === 'nao'); // dois destinos só: bom volta ao estoque, o resto vai para Trocas
-      $('fTit').textContent = bom ? 'Devolva ao estoque' : 'Coloque na caixa Trocas'; $('fTxt').textContent = p.produto; $('fim').classList.toggle('trocas', !bom);
+      var ok = bom(); $('fTit').textContent = ok ? 'Devolva ao estoque' : p.decisao ? 'Vai para Perdas' : 'Coloque na caixa Trocas'; $('fTxt').textContent = p.produto; $('fim').classList.toggle('trocas', !ok);
       var falta = irmaos(at)[0]; prox = falta || null; $('outro').textContent = falta ? 'Conferir o próximo: ' + falta.produto : 'Conferir outro pacote'; abrir('fim'); enviar(); }, function () { $('salvar').disabled = false; $('eConf').textContent = 'O celular não conseguiu guardar. Libere espaço e tente de novo.'; });
   };
   var prox = null;
