@@ -45,6 +45,8 @@
   .erro { color: #ff9a9a; font-weight: 600; min-height: 24px; }
   .fim { text-align: center; padding-top: 60px; } .fim .v { width: 96px; height: 96px; border-radius: 50%; background: var(--ok); margin: 0 auto 20px; display: grid; place-items: center; }
   .fim h1 { font-size: 34px; line-height: 1.15; } #fim.trocas .v { background: #c2410c; }
+  .tr { padding: 14px; margin-bottom: 14px; border-radius: 12px; border: 1px solid var(--borda); background: var(--card); overflow-wrap: anywhere; } .tr > b { display: block; font-size: 19px; margin: 6px 0; } .tr .ops { margin-top: 14px; } .tr .op { background: #262b36; border-color: #4a5263; text-align: center; }
+  .tr .op.sim { background: #2563eb; border-color: #2563eb; color: #fff; } .op:disabled { opacity: .5; }
   @media (prefers-reduced-motion: no-preference) { .fim .v { animation: p .25s ease-out; } @keyframes p { from { transform: scale(.7); } } }
 </style>
 </head>
@@ -62,9 +64,16 @@
   <div class="camera"><video id="video" playsinline muted></video><div class="mira"></div><button class="btn sec" id="luz">Luz</button><div class="msg" id="cam">Abrindo a câmera…</div></div>
   <div id="nao" class="cx al" style="display:none" role="alert"></div>
   <input id="busca" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Buscar por SKU, cliente ou pedido" aria-label="Buscar por SKU, cliente ou pedido">
+  <button class="btn sec" id="irTr" style="display:none"></button>
   <div id="lista"></div>
   <button class="btn sec" id="sem">Não está na lista</button>
   <button class="btn sec" id="atual">Atualizar a lista</button><p class="sub" id="lido"></p>
+</section>
+<section id="trocas" class="tela">
+  <div class="topo"><b>Caixa Trocas</b><button class="btn sec" id="trVolta">Voltar</button></div>
+  <p class="sub">Diga para onde vai cada produto. O que ficar sem resposta continua na caixa.</p>
+  <p class="erro" id="eTr" role="alert"></p>
+  <div id="trLista"></div>
 </section>
 <section id="conf" class="tela">
   <div class="topo"><b>Confira o pacote</b><button class="btn sec" id="volta">Voltar</button></div>
@@ -91,7 +100,7 @@
     var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 60000);
     return fetch(API, { method: 'POST', signal: c.signal, body: JSON.stringify({ fn: fn, pin: pin, args: args || {} }) }).then(function (r) { return r.json(); }).then(function (r) { clearTimeout(t); if (!r.ok) { var e = new Error(r.erro || 'Erro no servidor'); e.servidor = true; throw e; } return r.dados; }, function (e) { clearTimeout(t); throw e; });
   }
-  function abrir(t) { tela = t; ['inicio', 'bipar', 'conf', 'fim'].forEach(function (x) { $(x).classList.toggle('on', x === t); }); scrollTo(0, 0); if (t === 'bipar') { listar(); camera(); } else parar(); }
+  function abrir(t) { tela = t; ['inicio', 'bipar', 'trocas', 'conf', 'fim'].forEach(function (x) { $(x).classList.toggle('on', x === t); }); scrollTo(0, 0); if (t === 'bipar') { listar(); camera(); } else parar(); }
 
   /* ---------- entrada ---------- */
   function inicio() { $('quem').value = quem; $('cxPin').style.display = pin ? 'none' : ''; abrir('inicio'); }
@@ -105,7 +114,7 @@
     }).then(function () { $('entrar').disabled = false; $('entrar').textContent = 'Começar'; });
   };
   $('sair').onclick = inicio;
-  function carregar() { return chamar('dados').then(function (d) { D = d; por('dev_dados', JSON.stringify(d)); if (tela === 'bipar') listar(); }); }
+  function carregar() { return chamar('dados').then(function (d) { D = d; por('dev_dados', JSON.stringify(d)); if (tela === 'bipar') listar(); if (tela === 'trocas') trocas(); }); }
   $('atual').onclick = function () { $('lido').textContent = 'Atualizando…'; carregar().catch(function (e) { $('lido').textContent = e.servidor ? e.message : 'Sem internet: a lista é a última carregada.'; }); };
 
   /* ---------- lista ---------- */
@@ -114,6 +123,7 @@
   }
   function listar() {
     var b = $('busca').value.trim().toLowerCase(), l = D.casos, h = '';
+    var tr = D.trocas || [], pend = tr.filter(function (x) { return !x.decisao; }).length; $('irTr').style.display = decide() && tr.length ? '' : 'none'; $('irTr').textContent = pend ? 'Caixa Trocas: ' + pend + ' para decidir' : 'Caixa Trocas';
     $('lido').textContent = D.lido ? 'O robô atualizou esta lista em ' + D.lido + '.' : '';
     if (b) { l = l.filter(function (c) { return [c.produto, c.cliente, c.bling, c.venda].join(' ').toLowerCase().indexOf(b) >= 0; }); h = l.length ? '<h2>' + l.length + (l.length > 1 ? ' encontrados' : ' encontrado') + '</h2>' + l.slice(0, 40).map(cartao).join('') : '<p class="sub">Nada encontrado com esse texto.</p>'; }
     else {
@@ -126,6 +136,28 @@
   $('busca').oninput = listar;
   $('lista').onclick = function (e) { var b = e.target.closest('.item'); if (b) conferir(D.casos.filter(function (c) { return c.chave === b.dataset.c; })[0], false); };
   $('sem').onclick = function () { conferir(null, false); };
+
+  /* ---------- caixa Trocas: só Alan e Marcia. Precisa de internet, porque muda o destino do produto ---------- */
+  var DEC = { perdas: ['Perdas', 'O produto sai de vez e o custo vira prejuízo.'], venda: ['Voltou para a venda', 'Coloque o produto de volta no estoque.'], desfazer: ['Desfazer', 'O produto volta a ficar na caixa Trocas, sem decisão.'] }, esco = null, indoTr = false;
+  function decide() { return /^(alan|marcia)$/.test(quem.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().split(' ')[0]); }
+  function trocas() {
+    $('trLista').innerHTML = (D.trocas || []).map(function (x) {
+      var b = function (v, txt, c) { return '<button class="op ' + (c || '') + '" data-i="' + esc(x.id) + '" data-v="' + v + '"' + (indoTr ? ' disabled' : '') + '>' + txt + '</button>'; }, e = esco && esco.id === x.id ? esco.v : '';
+      return '<div class="tr"><span class="loja ' + esc(x.loja) + '">' + esc(x.loja) + '</span> <span class="sub">' + esc(x.canal) + (x.bling ? ', pedido ' + esc(x.bling) : '') + '</span><b>' + esc(x.produto) + '</b><p>' + esc(x.como) + (x.viu ? ': ' + esc(x.viu.toLowerCase()) : '') + (x.usado ? '. Tem medições na memória' : '') + '</p>' + (x.obs ? '<p>' + esc(x.obs) + '</p>' : '') + '<p class="sub">Conferido por ' + esc(x.quem) + ' em ' + esc(x.quando) + '</p>'
+        + (e ? '<div class="cx al" role="status"><b>' + DEC[e][0] + '?</b> ' + DEC[e][1] + '</div><div class="ops d2">' + b('nao', 'Cancelar') + b(e, indoTr ? 'Gravando…' : 'Confirmar', 'sim') + '</div>'
+          : x.decisao ? '<div class="cx ve"><b>' + esc(x.decisao) + '</b>, por ' + esc(x.por) + ' em ' + esc(x.em) + '. O lançamento sai na próxima conferência.</div><div class="ops">' + b('desfazer', 'Desfazer') + '</div>'
+          : '<div class="ops ' + (x.usado ? '' : 'd2') + '">' + b('perdas', 'Perdas') + (x.usado ? '' : b('venda', 'Voltou para a venda')) + '</div>') + '</div>';
+    }).join('') || '<p class="sub">Nada na caixa Trocas esperando decisão.</p>';
+  }
+  $('irTr').onclick = function () { esco = null; $('eTr').textContent = ''; trocas(); abrir('trocas'); };
+  $('trVolta').onclick = function () { abrir('bipar'); };
+  $('trLista').onclick = function (ev) {
+    var b = ev.target.closest('.op'); if (!b || indoTr) return; var v = b.dataset.v, i = b.dataset.i; $('eTr').textContent = '';
+    if (v === 'nao') { esco = null; return trocas(); }
+    if (!esco || esco.id !== i || esco.v !== v) { esco = { id: i, v: v }; return trocas(); }
+    indoTr = true; trocas();
+    chamar('decidir', { id: i, decisao: v, quem: quem }).then(function (r) { D.trocas = r.trocas; por('dev_dados', JSON.stringify(D)); esco = null; }, function (e) { $('eTr').textContent = e.servidor ? e.message + '.' : 'Sem internet. Nada foi gravado, tente de novo.'; scrollTo(0, 0); }).then(function () { indoTr = false; trocas(); });
+  };
 
   /* ---------- código: compara com tudo que o robô conhece da venda ---------- */
   function achar(cod) {
