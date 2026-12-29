@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icones/permuta-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icones/permuta-180.png">
 <link rel="manifest" href="icones/permuta.webmanifest">
-<!-- Produtos vêm do "Contagem - Servidor" (só leitura). Enquanto TESTE for true, nada é lançado no Bling. -->
+<!-- Produtos vêm do "Contagem - Servidor" (só leitura). Quem lança no Bling é o "Permuta - Servidor", um produto por vez; o mesmo ID nunca é lançado duas vezes. -->
 <style>
   :root { --bg: #0f1115; --card: #1a1d24; --borda: #2a2f3a; --txt: #eef1f6; --sub: #a6afbe; --ok: #1f9d55; --erro: #d93636; --turpial: #17709F; --emporio: #B3372A; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -44,18 +44,22 @@
   .vazio { color: var(--sub); padding: 16px 4px; }
   #lancar { position: sticky; bottom: 10px; box-shadow: 0 0 0 8px var(--bg); }
   #bipar.buscando .camera, #bipar.buscando #cxLista { display: none; } #bipar.buscando #busca { margin-top: 10px; }
-  #produto.ativa { display: flex; flex-direction: column; gap: 10px; min-height: 430px; height: calc(100dvh - 34px); padding-bottom: 10px; }
+  #produto.ativa { display: flex; flex-direction: column; gap: 10px; min-height: 430px; height: 100dvh; padding-bottom: 10px; }
   .pnome { font-size: 18px; font-weight: 700; } .conta { display: flex; align-items: center; gap: 10px; } .conta label { flex: 1; font-weight: 600; }
   #qtd { width: 46%; height: 60px; font-size: 36px; font-weight: 800; text-align: center; caret-color: transparent; }
   .teclas { flex: 1; min-height: 176px; max-height: 340px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .teclas button { border: 0; border-radius: 10px; background: #2b303b; color: var(--txt); font-size: 24px; font-weight: 700; } .teclas button:active { background: #4a5263; }
   #produto .btn { margin: 0; }
+  .item .sub.est { color: #ffd66b; font-weight: 600; } .item .sub.est.ruim { color: #ff9a9a; }
+  .folha { position: fixed; inset: 0; z-index: 8; background: rgba(0,0,0,.6); display: none; align-items: flex-end; justify-content: center; } .folha.on { display: flex; }
+  .folha .cx { width: 100%; max-width: 560px; background: var(--card); border-top: 4px solid #ffd66b; border-radius: 16px 16px 0 0; padding: 16px 14px 20px; } .folha h3 { margin: 0 0 6px; font-size: 22px; color: #ffd66b; } .folha p { margin: 0; }
+  .folha .btn.sec { margin-top: 10px; background: var(--bg); }
+  .res.ruim { background: #6b1d1d; color: #fff; }
   .res { border-radius: 12px; padding: 14px; margin-top: 16px; background: #123b25; color: #c9f5da; } .res b { font-size: 20px; display: block; }
   #toast { position: fixed; left: 12px; right: 12px; top: 8px; pointer-events: none; z-index: 9; max-width: 536px; margin: 0 auto; background: var(--ok); color: #fff; font-weight: 700; padding: 14px 16px; border-radius: 12px; display: none; } #toast.ruim { background: var(--erro); }
 </style>
 </head>
 <body>
-<div class="teste" id="faixa">TESTE: nada é lançado no Bling</div>
 
 <section id="inicio" class="tela">
   <h1>Permuta entre lojas</h1>
@@ -87,13 +91,15 @@
 </section>
 
 <section id="feito" class="tela"><div class="res" id="res"></div><ul id="resLista"></ul><button class="btn" id="btnNova">Nova permuta</button></section>
+<div id="folha" class="folha" role="dialog" aria-modal="true" aria-labelledby="fTit"><div class="cx"><h3 id="fTit">Sem saldo no Bling</h3><p id="fTxt"></p>
+  <button class="btn" id="fSim">Estou com a peça na mão: lançar</button><button class="btn sec" id="fNao">Não lançar</button></div></div>
 <div id="toast" role="status"></div>
 
 <script>
 (function () {
   'use strict';
-  var TESTE = true;
   var API = 'https://script.google.com/macros/s/AKfycbwebsPiIIVYfiPJylUq5isEzdcoSLnzz0OpF5CB-_ElHpvL8w_QjP4vYv-gsH3qQLTb/exec';
+  var LANCA = 'https://script.google.com/macros/s/AKfycbx9JsnZ0By9c6qk7CTN5aG3Wc_vVx1Dt0JqzFPzApm1J7TKOF7_hDBcjNFFn3z-JPyn9A/exec';
   var LOJAS = { turpial: 'Turpial', emporio: 'Empório' }, MOTIVOS = ['Venda', 'Reposição', 'Full'], CH = 'permuta_v1';
   var $ = function (id) { return document.getElementById(id); };
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
@@ -130,6 +136,7 @@
     if (t !== 'inicio' && !PRODS.turpial.length) t = 'inicio';
     if (t === 'produto' && !atual) t = 'bipar';
     if (t === 'feito' && !resultado) t = 'inicio';
+    if (lancando) return;
     tela = t; document.querySelectorAll('.tela').forEach(function (s) { s.classList.toggle('ativa', s.id === t); });
     document.querySelectorAll('.tSent').forEach(function (e) { e.textContent = ''; if (db.de) sentido(e, db.de); });
     document.querySelectorAll('.tQuem').forEach(function (e) { e.textContent = db.motivo + ' · ' + db.quem; });
@@ -175,15 +182,15 @@
     var li = el('li'), b = el('button', 'item'), m = el('div', 'm'); m.appendChild(el('span', '', p.nome)); m.appendChild(el('span', 'sub', p.sku + (p.local ? ' · ' + p.local : '')));
     var s = selo(p); if (s) m.appendChild(s); b.appendChild(m); if (qtd) b.appendChild(el('span', 'q', num(qtd))); b.onclick = function () { aoTocar(p); }; li.appendChild(b); return li;
   }
-  function achar(id) { return PRODS[db.de].filter(function (p) { return p.id === id; })[0]; }
+  function achar(id) { return PRODS[db.de].filter(function (p) { return p.id === id; })[0] || (function (i) { return i ? { id: id, sku: i.sku, nome: i.sku, cod: '', local: '' } : null; })(db.itens.filter(function (x) { return x.id === id; })[0]); }
   function desenharLista() {
     var t = $('busca').value.trim(); $('bipar').classList.toggle('buscando', !!t || !!varios);
     var a = $('achados'); a.textContent = '';
     if (t || varios) { var r = varios || buscar(t); r.forEach(function (p) { a.appendChild(linha(p, 0, abrir)); }); if (!r.length) a.appendChild(el('li', 'vazio', 'Nenhum produto encontrado na ' + LOJAS[db.de] + '.')); }
-    db.itens = db.itens.filter(function (i) { return achar(i.id); });
+    if (!lancando) db.itens = db.itens.filter(function (i) { return i.pm || achar(i.id); });
     var n = db.itens.length, l = $('lista'); l.textContent = '';
     $('tLista').textContent = n ? 'Vai passar para ' + LOJAS[para()] : 'Bipe o primeiro produto';
-    db.itens.forEach(function (i) { l.appendChild(linha(achar(i.id), i.qtd, abrir)); });
+    db.itens.forEach(function (i) { var li = linha(achar(i.id), i.qtd, abrir); if (i.est) li.querySelector('.m').appendChild(el('span', 'sub est' + (i.ruim ? ' ruim' : ''), i.est)); l.appendChild(li); });
     $('cxObs').style.display = $('lancar').style.display = n ? '' : 'none'; $('lancar').textContent = 'Lançar ' + n + (n > 1 ? ' produtos' : ' produto');
   }
   var varios = null;
@@ -201,7 +208,9 @@
   /* produto */
   var atual = null;
   function abrir(p) {
-    varios = null;
+    varios = null; if (lancando) return;
+    var pend = db.itens.filter(function (x) { return x.id === p.id && x.pm; })[0];
+    if (pend) { avisar(p.sku + ' está em andamento. Toque em Lançar para concluir antes de mudar.', true); pausa = Date.now() + 3000; $('busca').value = ''; desenharLista(); return; }
     if (!noDestino(p)) { erroSom(); avisar(p.sku + ' não existe no cadastro da loja ' + LOJAS[para()] + '. Avise o Alan.', true); pausa = Date.now() + 3000; $('busca').value = ''; desenharLista(); return; }
     atual = p; var i = db.itens.filter(function (x) { return x.id === p.id; })[0], n = caixa(p);
     $('pNome').textContent = p.nome; $('pSub').textContent = p.sku + (p.local ? ' · ' + p.local : ''); $('pEmb').textContent = ''; if (selo(p)) $('pEmb').appendChild(selo(p));
@@ -223,15 +232,51 @@
   $('btnTirar').onclick = function () { db.itens = db.itens.filter(function (x) { return x.id !== atual.id; }); gravar(); history.back(); };
 
   /* lançar */
-  var resultado = null;
-  $('lancar').onclick = function () {
-    if (!TESTE) return; // a ligação com o Bling entra aqui
-    resultado = { itens: db.itens.map(function (i) { return { p: achar(i.id), qtd: i.qtd }; }), obs: db.obs };
-    var r = $('res'); r.textContent = ''; r.appendChild(el('b', '', 'Teste concluído')); r.appendChild(document.createTextNode('Nada foi lançado no Bling. De verdade, seria: saída na ' + LOJAS[db.de] + ' e entrada na ' + LOJAS[para()] + '. Motivo: ' + db.motivo + (db.obs ? ' (' + db.obs + ')' : '') + '. Por: ' + db.quem + '.'));
-    var l = $('resLista'); l.textContent = ''; resultado.itens.forEach(function (i) { l.appendChild(linha(i.p, i.qtd, function () {})); });
-    db.itens = []; db.obs = ''; gravar(); bip(1320, .08); bip(1760, .12, .1); $('toast').style.display = 'none'; ir('feito', true);
+  var resultado = null, lancando = false;
+  function enviar(i, forcar) {
+    var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 90000);
+    return fetch(LANCA, { method: 'POST', signal: c.signal, body: JSON.stringify({ fn: 'lancar', pin: db.pin, args: Object.assign({ forcar: !!forcar }, i.pm) }) })
+      .then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) { var e = new Error(j.erro); e.servidor = true; throw e; } return j.dados; }).finally(function () { clearTimeout(t); });
+  }
+  function perguntar(txt) {
+    return new Promise(function (ok) { $('fTxt').textContent = txt; $('folha').classList.add('on'); erroSom(); $('fSim').onclick = function () { $('folha').classList.remove('on'); ok(true); }; $('fNao').onclick = function () { $('folha').classList.remove('on'); ok(false); }; });
+  }
+  $('lancar').onclick = async function () {
+    if (lancando || !db.itens.length) return;
+    lancando = true; $('obs').disabled = true; $('lancar').disabled = true; varios = null; $('busca').value = ''; $('busca').disabled = true;
+    var feitos = [], conferir = [], fila = db.itens.slice(), para_ = LOJAS[para()], n = 0;
+    for (var k = 0; k < fila.length; k++) {
+      var i = fila[k], p = achar(i.id), d = p.cod || p.local || p.nome !== p.sku ? noDestino(p) : null;
+      if (!i.pm) { // guardado ANTES de enviar: se cair, tenta de novo com o mesmo ID
+        if (!d) { i.est = 'Não existe no cadastro da outra loja'; i.ruim = true; continue; }
+        i.pm = { id: 'pm-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10), de: db.de, sku: i.sku, pidDe: i.id, pidPara: d.id, qtd: i.qtd, motivo: db.motivo, obs: db.obs, quem: db.quem };
+      }
+      i.est = 'Lançando…'; i.ruim = false; gravar(); desenharLista(); n++;
+      var r;
+      try { r = await enviar(i); if (r.situacao === 'semsaldo') r = await perguntar(i.sku + ': ' + r.msg + ' Confira se é o produto e a loja certos.') ? await enviar(i, true) : { situacao: 'recusado', msg: 'Não lançado: sem saldo.' }; }
+      catch (e) {
+        if (e.servidor) { if (/PIN incorreto/.test(e.message)) db.pin = ''; i.pm = null; i.est = e.message; i.ruim = true; if (/PIN/.test(e.message)) { gravar(); break; } }
+        else { i.est = 'Sem resposta. Toque em Lançar de novo: não lança em dobro.'; i.ruim = true; }
+        gravar(); continue;
+      }
+      if (r.situacao === 'feito' || r.situacao === 'conferir') { (r.situacao === 'feito' ? feitos : conferir).push({ p: p, qtd: i.qtd, msg: r.confere ? '' : r.msg }); db.itens = db.itens.filter(function (x) { return x !== i; }); }
+      else { i.est = r.msg + (r.situacao === 'entrada' ? ' Toque em Lançar de novo.' : ''); i.ruim = true; if (r.situacao === 'recusado') i.pm = null; }
+      gravar();
+    }
+    lancando = false; $('obs').disabled = false; $('lancar').disabled = false; $('busca').disabled = false;
+    if (!db.itens.length) { db.obs = ''; }
+    gravar(); desenharLista();
+    if (!feitos.length && !conferir.length) { erroSom(); avisar('Nada foi concluído. Veja o motivo em cada produto.', true); return; }
+    resultado = { feitos: feitos, conferir: conferir };
+    var b = $('res'), l = $('resLista'), sobra = db.itens.length, ruim = conferir.length || sobra; b.textContent = ''; l.textContent = ''; b.className = 'res' + (ruim ? ' ruim' : '');
+    b.appendChild(el('b', '', ruim ? 'Atenção: nem tudo foi concluído' : 'Feito. Pode pegar da prateleira'));
+    b.appendChild(document.createTextNode((feitos.length ? feitos.length + (feitos.length > 1 ? ' produtos passaram' : ' produto passou') + ' para a loja ' + para_ + '. ' : '') + (conferir.length ? conferir.length + ' para conferir no Bling: não lance de novo e avise o Alan. ' : '') + (sobra ? sobra + (sobra > 1 ? ' ficaram' : ' ficou') + ' na lista.' : '')));
+    conferir.concat(feitos).forEach(function (x) { var li = linha(x.p, x.qtd, function () {}); if (x.msg) li.querySelector('.m').appendChild(el('span', 'sub est' + (conferir.indexOf(x) >= 0 ? ' ruim' : ''), x.msg)); l.appendChild(li); });
+    $('btnNova').textContent = sobra ? 'Voltar para a lista' : 'Nova permuta';
+    if (ruim) erroSom(); else { bip(1320, .08); bip(1760, .12, .1); } $('toast').style.display = 'none'; ir('feito', true);
   };
-  $('btnNova').onclick = function () { resultado = null; ir('inicio', true); };
+  $('btnNova').onclick = function () { resultado = null; if (db.itens.length) { history.replaceState({ t: 'inicio' }, ''); ir('bipar'); } else ir('inicio', true); };
+  window.addEventListener('beforeunload', function (e) { if (lancando) e.preventDefault(); });
 
   /* câmera */
   var det, stream, abrindo, pausa = 0, luz = false;
@@ -250,7 +295,7 @@
   function fecharCamera() { if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; } }
   async function ciclo(s) {
     if (stream !== s) return;
-    if (tela === 'bipar' && Date.now() > pausa && !$('busca').value && !varios) { try { var a = await det.detect($('video')); if (a.length && tela === 'bipar' && stream === s) { pausa = Date.now() + 1500; lido(a[0].rawValue); } } catch (e) {} }
+    if (tela === 'bipar' && !lancando && Date.now() > pausa && !$('busca').value && !varios) { try { var a = await det.detect($('video')); if (a.length && tela === 'bipar' && stream === s) { pausa = Date.now() + 1500; lido(a[0].rawValue); } } catch (e) {} }
     setTimeout(function () { ciclo(s); }, 120);
   }
   $('btnLuz').onclick = function () { luz = !luz; stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: luz }] }).catch(function () {}); };
